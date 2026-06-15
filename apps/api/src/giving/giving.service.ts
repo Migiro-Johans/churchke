@@ -36,20 +36,36 @@ export class GivingService {
     const fund = await this.findFund(tenantId, input);
     const member = await this.findMember(tenantId, input);
 
+    const include = {
+      fund: { select: { code: true, name: true, restricted: true } },
+      member: { select: { memberNumber: true, fullName: true } }
+    };
+
+    const data = {
+      tenantId,
+      memberId: member?.id,
+      fundId: fund.id,
+      amount: input.amount,
+      channel: input.channel,
+      externalRef: input.externalRef,
+      contributionAt: input.contributionAt ? new Date(input.contributionAt) : undefined
+    };
+
+    // Idempotency: retried webhooks may resend the same externalRef. The unique
+    // constraint @@unique([tenantId, externalRef]) lets us upsert so a duplicate
+    // externalRef returns the existing contribution instead of inserting twice.
+    if (input.externalRef) {
+      return this.prisma.contribution.upsert({
+        where: { tenantId_externalRef: { tenantId, externalRef: input.externalRef } },
+        create: data,
+        update: {},
+        include
+      });
+    }
+
     return this.prisma.contribution.create({
-      data: {
-        tenantId,
-        memberId: member?.id,
-        fundId: fund.id,
-        amount: input.amount,
-        channel: input.channel,
-        externalRef: input.externalRef,
-        contributionAt: input.contributionAt ? new Date(input.contributionAt) : undefined
-      },
-      include: {
-        fund: { select: { code: true, name: true, restricted: true } },
-        member: { select: { memberNumber: true, fullName: true } }
-      }
+      data,
+      include
     });
   }
 

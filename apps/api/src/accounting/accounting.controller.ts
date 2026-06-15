@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AccountingService, JournalLineInput } from './accounting.service';
+import { AccountingService } from './accounting.service';
+import { PostJournalEntryDto } from './dto';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { Roles } from '../auth/rbac';
 import { RolesGuard } from '../auth/roles.guard';
@@ -25,10 +26,10 @@ export class AccountingController {
   }
 
   @Post('journal-entries')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @Roles('treasurer', 'church_admin')
   postJournalEntry(
     @Req() request: { user: { sub: string; tenantId: string } },
-    @Body() body: { churchId?: string; description: string; source: string; lines: JournalLineInput[] }
+    @Body() body: PostJournalEntryDto
   ) {
     return this.accounting.postJournalEntry({
       ...body,
