@@ -13,12 +13,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Guard so a burst of parallel 401s (e.g. an expired token across many queries)
+// only signals auth-expiry ONCE. Without this, every 401 re-dispatches the event,
+// the shell clears+refetches active queries, those 401 again → infinite loop.
+let authExpiredSignaled = false;
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    authExpiredSignaled = false; // a successful response means auth works again
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401 && typeof window !== 'undefined') {
       window.localStorage.removeItem('churchke.token');
-      window.dispatchEvent(new Event('churchke.auth-expired'));
+      if (!authExpiredSignaled) {
+        authExpiredSignaled = true;
+        window.dispatchEvent(new Event('churchke.auth-expired'));
+      }
     }
     return Promise.reject(error);
   }
