@@ -99,6 +99,76 @@ export class AccountingService {
     });
   }
 
+  async trialBalance(tenantId: string) {
+    const accounts = await this.prisma.account.findMany({
+      where: { tenantId },
+      select: { id: true, code: true, name: true, type: true },
+      orderBy: { code: 'asc' }
+    });
+
+    const grouped = await this.prisma.journalLine.groupBy({
+      by: ['accountId'],
+      where: { journalEntry: { tenantId } },
+      _sum: { debit: true, credit: true }
+    });
+    const sumsByAccount = new Map(grouped.map((row) => [row.accountId, row._sum]));
+
+    let totalDebit = new Prisma.Decimal(0);
+    let totalCredit = new Prisma.Decimal(0);
+
+    const rows = accounts.map((account) => {
+      const sums = sumsByAccount.get(account.id);
+      const debit = new Prisma.Decimal(sums?.debit ?? 0);
+      const credit = new Prisma.Decimal(sums?.credit ?? 0);
+      totalDebit = totalDebit.add(debit);
+      totalCredit = totalCredit.add(credit);
+      return {
+        accountCode: account.code,
+        accountName: account.name,
+        type: account.type,
+        debit: debit.toString(),
+        credit: credit.toString(),
+        balance: debit.sub(credit).toString()
+      };
+    });
+
+    return {
+      rows,
+      totals: {
+        debit: totalDebit.toString(),
+        credit: totalCredit.toString(),
+        balance: totalDebit.sub(totalCredit).toString()
+      },
+      generatedAt: new Date().toISOString()
+    };
+  }
+
+  async budgetVsActual(tenantId: string, churchYear = 2026) {
+    const grouped = await this.prisma.departmentActivity.groupBy({
+      by: ['departmentId'],
+      where: { tenantId, churchYear },
+      _sum: { budgetedAmount: true, actualAmount: true }
+    });
+
+    const departments = await this.prisma.department.findMany({
+      where: { tenantId, id: { in: grouped.map((row) => row.departmentId) } },
+      select: { id: true, name: true }
+    });
+    const nameById = new Map(departments.map((department) => [department.id, department.name]));
+
+    return grouped.map((row) => {
+      const budgeted = new Prisma.Decimal(row._sum.budgetedAmount ?? 0);
+      const actual = new Prisma.Decimal(row._sum.actualAmount ?? 0);
+      return {
+        departmentId: row.departmentId,
+        departmentName: nameById.get(row.departmentId) ?? null,
+        budgeted: budgeted.toString(),
+        actual: actual.toString(),
+        variance: budgeted.sub(actual).toString()
+      };
+    });
+  }
+
   private async validateTenantReferences(tenantId: string, churchId: string | undefined, lines: JournalLineInput[]) {
     const accountIds = Array.from(new Set(lines.map((line) => line.accountId)));
     const fundIds = Array.from(new Set(lines.map((line) => line.fundId).filter((id): id is string => Boolean(id))));

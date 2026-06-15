@@ -38,11 +38,24 @@ export class AccountingController {
     });
   }
 
+  @Get('trial-balance')
+  @Roles('treasurer', 'church_admin', 'auditor')
+  trialBalance(@Req() request: { user: { tenantId: string } }) {
+    return this.accounting.trialBalance(request.user.tenantId);
+  }
+
+  @Get('budget-vs-actual')
+  @Roles('treasurer', 'church_admin', 'auditor')
+  budgetVsActual(@Req() request: { user: { tenantId: string } }, @Query('churchYear') churchYear?: string) {
+    return this.accounting.budgetVsActual(request.user.tenantId, churchYear ? Number(churchYear) : undefined);
+  }
+
   @Get('statements')
   statements() {
     return {
       reports: ['Trial Balance', 'Balance Sheet', 'Income Statement', 'Cash Flow', 'Budget vs Actual'],
-      exports: ['PDF', 'Excel', 'CSV']
+      exports: ['PDF', 'Excel', 'CSV'],
+      generatedAt: new Date().toISOString()
     };
   }
 }

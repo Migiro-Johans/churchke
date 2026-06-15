@@ -1,11 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AccountType, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
+import { EmailService } from '../integrations/email.service';
+import { SmsService } from '../integrations/sms.service';
 import { ReconcileContributionDto, RecordContributionDto } from './dto';
 
 @Injectable()
 export class GivingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly email: EmailService,
+    private readonly sms: SmsService
+  ) {}
 
   async listFunds(tenantId: string) {
     return this.prisma.fund.findMany({
@@ -151,6 +157,65 @@ export class GivingService {
 
       return { contribution: receipted, journalEntry };
     });
+  }
+
+  async sendReceipt(tenantId: string, contributionId: string, actorId: string) {
+    const contribution = await this.prisma.contribution.findFirst({
+      where: { id: contributionId, tenantId },
+      include: {
+        fund: { select: { code: true, name: true } },
+        member: { select: { fullName: true, email: true, phone: true } }
+      }
+    });
+    if (!contribution) throw new NotFoundException('Contribution not found');
+    if (contribution.status !== PaymentStatus.RECEIPTED) {
+      throw new BadRequestException('Only receipted contributions can have their receipt sent');
+    }
+
+    const memberName = contribution.member?.fullName ?? 'Member';
+    const amount = contribution.amount.toString();
+    const subject = `Receipt ${contribution.receiptNumber} - ${contribution.fund.name}`;
+    const message = `Dear ${memberName}, we acknowledge your contribution of ${amount} to ${contribution.fund.name}. Receipt: ${contribution.receiptNumber}. Thank you.`;
+
+    const deliveries: Array<{ channel: string; providerMessageId: string; status: string }> = [];
+
+    if (contribution.member?.email) {
+      const sent = await this.email.send({
+        to: contribution.member.email,
+        subject,
+        html: `<p>${message}</p>`
+      });
+      deliveries.push({ channel: sent.channel, providerMessageId: sent.providerMessageId, status: sent.status });
+    }
+
+    if (contribution.member?.phone) {
+      const sent = await this.sms.send({ to: contribution.member.phone, message });
+      deliveries.push({ channel: sent.channel, providerMessageId: sent.providerMessageId, status: sent.status });
+    }
+
+    if (deliveries.length === 0) {
+      throw new BadRequestException('Member has no email or phone on file to send the receipt to');
+    }
+
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        actorId,
+        action: 'giving.receipt.send',
+        entity: 'Contribution',
+        entityId: contribution.id,
+        metadata: {
+          receiptNumber: contribution.receiptNumber,
+          channels: deliveries.map((delivery) => delivery.channel)
+        }
+      }
+    });
+
+    return {
+      contributionId: contribution.id,
+      receiptNumber: contribution.receiptNumber,
+      deliveries
+    };
   }
 
   private async findFund(tenantId: string, input: RecordContributionDto) {

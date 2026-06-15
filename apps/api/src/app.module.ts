@@ -3,13 +3,20 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AccountingModule } from './accounting/accounting.module';
+import { AdminModule } from './admin/admin.module';
+import { AttendanceModule } from './attendance/attendance.module';
 import { AuthModule } from './auth/auth.module';
+import { CommunicationsModule } from './communications/communications.module';
 import { PrismaService } from './common/prisma.service';
+import { DepartmentsModule } from './departments/departments.module';
+import { EventsModule } from './events/events.module';
 import { GivingModule } from './giving/giving.module';
 import { HealthModule } from './health/health.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { MembershipModule } from './membership/membership.module';
 import { ErpModule } from './modules/erp.module';
+import { PortalModule } from './portal/portal.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -21,7 +28,14 @@ import { ErpModule } from './modules/erp.module';
     HealthModule,
     MembershipModule,
     IntegrationsModule,
-    ErpModule
+    ErpModule,
+    PortalModule,
+    ProjectsModule,
+    CommunicationsModule,
+    AttendanceModule,
+    DepartmentsModule,
+    EventsModule,
+    AdminModule
   ],
   providers: [
     PrismaService,

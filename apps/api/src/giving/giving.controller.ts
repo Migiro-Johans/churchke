@@ -48,4 +48,10 @@ export class GivingController {
   ) {
     return this.giving.reconcileContribution(request.user.tenantId, contributionId, request.user.sub, body);
   }
+
+  @Post('contributions/:id/receipt/send')
+  @Roles('treasurer', 'church_admin')
+  sendReceipt(@Req() request: AuthenticatedRequest, @Param('id') contributionId: string) {
+    return this.giving.sendReceipt(request.user.tenantId, contributionId, request.user.sub);
+  }
 }

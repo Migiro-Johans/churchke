@@ -4,7 +4,7 @@ import { GivingService } from './giving.service';
 
 describe('GivingService', () => {
   it('requires a fund identifier when recording a contribution', async () => {
-    const service = new GivingService({} as never);
+    const service = new GivingService({} as never, {} as never, {} as never);
 
     await expect(
       service.recordContribution('tenant-1', {
@@ -33,7 +33,7 @@ describe('GivingService', () => {
         ])
       }
     };
-    const service = new GivingService(prisma as never);
+    const service = new GivingService(prisma as never, {} as never, {} as never);
 
     await expect(
       service.reconcileContribution('tenant-1', 'contribution-1', 'user-1', {
