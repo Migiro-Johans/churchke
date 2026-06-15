@@ -81,6 +81,35 @@ enum DeliveryStatus {
   FAILED
 }
 
+enum PastoralRequestType {
+  VISITATION
+  PASTORAL_VISIT
+  PRAYER
+  COUNSELING
+  OTHER
+}
+
+enum RequestStatus {
+  REQUESTED
+  ACKNOWLEDGED
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+enum DeptRole {
+  LEADER
+  ASSISTANT
+  MEMBER
+}
+
 model Tenant {
   id        String   @id @default(cuid())
   name      String
@@ -104,6 +133,9 @@ model Tenant {
   communications Communication[]
   attendance     AttendanceRecord[]
   auditLogs      AuditLog[]
+  pastoralRequests    PastoralRequest[]
+  departmentActivities DepartmentActivity[]
+  projectTasks        ProjectTask[]
 }
 
 model OrgUnit {
@@ -214,6 +246,9 @@ model Member {
   contributions Contribution[]
   attendance    AttendanceRecord[]
   pledges       Pledge[]
+  pastoralRequests     PastoralRequest[]
+  departmentMemberships DepartmentMember[]
+  assignedTasks        ProjectTask[]
 
   @@unique([tenantId, memberNumber])
   @@index([tenantId, status])
@@ -224,6 +259,7 @@ model Department {
   id         String   @id @default(cuid())
   tenantId   String
   orgUnitId  String
+  leaderId   String?
   name       String
   objectives String[]
   budget     Decimal  @default(0)
@@ -233,6 +269,8 @@ model Department {
   orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
   events Event[]
   journalLines JournalLine[]
+  members    DepartmentMember[]
+  activities DepartmentActivity[]
 }
 
 model Fund {
@@ -337,6 +375,7 @@ model Project {
   orgUnit    OrgUnit     @relation(fields: [orgUnitId], references: [id])
   milestones Milestone[]
   pledges    Pledge[]
+  tasks      ProjectTask[]
 }
 
 model Pledge {
@@ -402,6 +441,8 @@ model Communication {
   subject   String?
   body      String
   segment   String?
+  targetDepartmentId String?
+  createdById        String?
   status    DeliveryStatus       @default(QUEUED)
   sentAt    DateTime?
   createdAt DateTime             @default(now())
@@ -435,4 +476,76 @@ model AuditLog {
   tenant Tenant @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId, createdAt])
+}
+
+model PastoralRequest {
+  id               String              @id @default(cuid())
+  tenantId         String
+  memberId         String
+  type             PastoralRequestType
+  status           RequestStatus       @default(REQUESTED)
+  subject          String?
+  details          String?
+  preferredDate    DateTime?
+  assignedToUserId String?
+  scheduledAt      DateTime?
+  resolutionNote   String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  member Member @relation(fields: [memberId], references: [id])
+
+  @@index([tenantId, status])
+}
+
+model DepartmentMember {
+  id           String   @id @default(cuid())
+  departmentId String
+  memberId     String
+  role         DeptRole @default(MEMBER)
+  joinedAt     DateTime @default(now())
+
+  department Department @relation(fields: [departmentId], references: [id])
+  member     Member     @relation(fields: [memberId], references: [id])
+
+  @@unique([departmentId, memberId])
+}
+
+model DepartmentActivity {
+  id              String        @id @default(cuid())
+  tenantId        String
+  departmentId    String
+  title           String
+  description     String?
+  churchYear      Int
+  activityDate    DateTime?
+  status          RequestStatus @default(REQUESTED)
+  budgetedAmount  Decimal       @default(0)
+  actualAmount    Decimal       @default(0)
+  createdAt       DateTime      @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  department Department @relation(fields: [departmentId], references: [id])
+
+  @@index([tenantId, churchYear])
+}
+
+model ProjectTask {
+  id               String     @id @default(cuid())
+  tenantId         String
+  projectId        String
+  title            String
+  description      String?
+  status           TaskStatus @default(TODO)
+  assigneeMemberId String?
+  dueDate          DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id])
+  project  Project @relation(fields: [projectId], references: [id])
+  assignee Member? @relation(fields: [assigneeMemberId], references: [id])
+
+  @@index([projectId, status])
 }

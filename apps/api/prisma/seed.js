@@ -269,6 +269,537 @@ async function main() {
     })
   ]);
 
+  // Additional members so departments/projects/pastoral requests have varied people.
+  // All members carry email + phone (needed for receipt + communication sending).
+  const [grace, peter, esther] = await Promise.all([
+    prisma.member.upsert({
+      where: { tenantId_memberNumber: { tenantId: tenant.id, memberNumber: 'MBR-000247' } },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        memberNumber: 'MBR-000247',
+        fullName: 'Grace Wanjiru',
+        gender: 'FEMALE',
+        phone: '+254700000247',
+        email: 'grace@example.com',
+        skills: ['Worship', 'Music']
+      }
+    }),
+    prisma.member.upsert({
+      where: { tenantId_memberNumber: { tenantId: tenant.id, memberNumber: 'MBR-000248' } },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        memberNumber: 'MBR-000248',
+        fullName: 'Peter Kamau',
+        gender: 'MALE',
+        phone: '+254700000248',
+        email: 'peter@example.com',
+        skills: ['Outreach', 'Logistics']
+      }
+    }),
+    prisma.member.upsert({
+      where: { tenantId_memberNumber: { tenantId: tenant.id, memberNumber: 'MBR-000249' } },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        memberNumber: 'MBR-000249',
+        fullName: 'Esther Achieng',
+        gender: 'FEMALE',
+        phone: '+254700000249',
+        email: 'esther@example.com',
+        skills: ['Children Ministry']
+      }
+    })
+  ]);
+
+  // Ensure pre-existing seed members also have email + phone populated.
+  await Promise.all([
+    prisma.member.update({
+      where: { id: mary.id },
+      data: { phone: '+254700000245', email: 'mary@example.com' }
+    }),
+    prisma.member.update({
+      where: { id: daniel.id },
+      data: { phone: '+254700000246', email: 'daniel@example.com' }
+    })
+  ]);
+
+  // Departments (with budget, objectives, leaderId pointing at a seeded member).
+  const [youthDept, choirDept, outreachDept, childrenDept] = await Promise.all([
+    prisma.department.upsert({
+      where: { id: 'seed-dept-youth' },
+      update: { leaderId: daniel.id },
+      create: {
+        id: 'seed-dept-youth',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        leaderId: daniel.id,
+        name: 'Youth Ministry',
+        objectives: ['Disciple young members', 'Run quarterly youth camps'],
+        budget: 450000
+      }
+    }),
+    prisma.department.upsert({
+      where: { id: 'seed-dept-choir' },
+      update: { leaderId: grace.id },
+      create: {
+        id: 'seed-dept-choir',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        leaderId: grace.id,
+        name: 'Choir & Music',
+        objectives: ['Lead Sabbath worship', 'Train new vocalists'],
+        budget: 320000
+      }
+    }),
+    prisma.department.upsert({
+      where: { id: 'seed-dept-outreach' },
+      update: { leaderId: peter.id },
+      create: {
+        id: 'seed-dept-outreach',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        leaderId: peter.id,
+        name: 'Community Outreach',
+        objectives: ['Monthly community service', 'Evangelism campaigns'],
+        budget: 600000
+      }
+    }),
+    prisma.department.upsert({
+      where: { id: 'seed-dept-children' },
+      update: { leaderId: esther.id },
+      create: {
+        id: 'seed-dept-children',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        leaderId: esther.id,
+        name: "Children's Ministry",
+        objectives: ['Sabbath school', 'Vacation Bible School'],
+        budget: 280000
+      }
+    })
+  ]);
+
+  // Department members (varied DeptRole). Idempotent via @@unique([departmentId, memberId]).
+  await Promise.all([
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: youthDept.id, memberId: daniel.id } },
+      update: {},
+      create: { departmentId: youthDept.id, memberId: daniel.id, role: 'LEADER' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: youthDept.id, memberId: peter.id } },
+      update: {},
+      create: { departmentId: youthDept.id, memberId: peter.id, role: 'ASSISTANT' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: youthDept.id, memberId: esther.id } },
+      update: {},
+      create: { departmentId: youthDept.id, memberId: esther.id, role: 'MEMBER' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: choirDept.id, memberId: grace.id } },
+      update: {},
+      create: { departmentId: choirDept.id, memberId: grace.id, role: 'LEADER' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: choirDept.id, memberId: mary.id } },
+      update: {},
+      create: { departmentId: choirDept.id, memberId: mary.id, role: 'MEMBER' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: outreachDept.id, memberId: peter.id } },
+      update: {},
+      create: { departmentId: outreachDept.id, memberId: peter.id, role: 'LEADER' }
+    }),
+    prisma.departmentMember.upsert({
+      where: { departmentId_memberId: { departmentId: childrenDept.id, memberId: esther.id } },
+      update: {},
+      create: { departmentId: childrenDept.id, memberId: esther.id, role: 'LEADER' }
+    })
+  ]);
+
+  // Department activities (churchYear 2026, mix of budgeted/actual).
+  await Promise.all([
+    prisma.departmentActivity.upsert({
+      where: { id: 'seed-deptact-youth-camp' },
+      update: {},
+      create: {
+        id: 'seed-deptact-youth-camp',
+        tenantId: tenant.id,
+        departmentId: youthDept.id,
+        title: 'Annual Youth Camp',
+        description: 'Three-day spiritual retreat for the youth.',
+        churchYear: 2026,
+        activityDate: new Date('2026-08-15T07:00:00.000Z'),
+        status: 'SCHEDULED',
+        budgetedAmount: 200000,
+        actualAmount: 0
+      }
+    }),
+    prisma.departmentActivity.upsert({
+      where: { id: 'seed-deptact-youth-sports' },
+      update: {},
+      create: {
+        id: 'seed-deptact-youth-sports',
+        tenantId: tenant.id,
+        departmentId: youthDept.id,
+        title: 'Youth Sports Day',
+        churchYear: 2026,
+        activityDate: new Date('2026-04-12T08:00:00.000Z'),
+        status: 'COMPLETED',
+        budgetedAmount: 60000,
+        actualAmount: 54500
+      }
+    }),
+    prisma.departmentActivity.upsert({
+      where: { id: 'seed-deptact-choir-concert' },
+      update: {},
+      create: {
+        id: 'seed-deptact-choir-concert',
+        tenantId: tenant.id,
+        departmentId: choirDept.id,
+        title: 'Easter Choir Concert',
+        churchYear: 2026,
+        activityDate: new Date('2026-04-05T15:00:00.000Z'),
+        status: 'COMPLETED',
+        budgetedAmount: 90000,
+        actualAmount: 88000
+      }
+    }),
+    prisma.departmentActivity.upsert({
+      where: { id: 'seed-deptact-outreach-medical' },
+      update: {},
+      create: {
+        id: 'seed-deptact-outreach-medical',
+        tenantId: tenant.id,
+        departmentId: outreachDept.id,
+        title: 'Free Medical Camp',
+        description: 'Community medical camp with partner hospital.',
+        churchYear: 2026,
+        activityDate: new Date('2026-09-20T06:30:00.000Z'),
+        status: 'REQUESTED',
+        budgetedAmount: 250000,
+        actualAmount: 0
+      }
+    }),
+    prisma.departmentActivity.upsert({
+      where: { id: 'seed-deptact-children-vbs' },
+      update: {},
+      create: {
+        id: 'seed-deptact-children-vbs',
+        tenantId: tenant.id,
+        departmentId: childrenDept.id,
+        title: 'Vacation Bible School',
+        churchYear: 2026,
+        activityDate: new Date('2026-12-05T08:00:00.000Z'),
+        status: 'SCHEDULED',
+        budgetedAmount: 120000,
+        actualAmount: 15000
+      }
+    })
+  ]);
+
+  // Additional projects (beyond the seeded sanctuary project) with milestones/pledges/tasks.
+  const [borehole, busFund] = await Promise.all([
+    prisma.project.upsert({
+      where: { id: 'seed-project-borehole' },
+      update: {},
+      create: {
+        id: 'seed-project-borehole',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        name: 'Community Borehole',
+        category: 'Community Project',
+        budget: 3500000,
+        raised: 1400000,
+        spent: 900000,
+        progressPct: 40,
+        status: 'ACTIVE',
+        startDate: new Date('2026-02-01T00:00:00.000Z')
+      }
+    }),
+    prisma.project.upsert({
+      where: { id: 'seed-project-bus' },
+      update: {},
+      create: {
+        id: 'seed-project-bus',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        name: 'Church Bus Fund',
+        category: 'Transport',
+        budget: 6000000,
+        raised: 800000,
+        spent: 0,
+        progressPct: 13,
+        status: 'PLANNED',
+        startDate: new Date('2026-05-01T00:00:00.000Z')
+      }
+    })
+  ]);
+
+  // Milestones for the new projects.
+  await Promise.all([
+    prisma.milestone.upsert({
+      where: { id: 'seed-ms-borehole-survey' },
+      update: {},
+      create: { id: 'seed-ms-borehole-survey', projectId: borehole.id, name: 'Hydro survey complete', dueDate: new Date('2026-03-15T00:00:00.000Z'), completed: true }
+    }),
+    prisma.milestone.upsert({
+      where: { id: 'seed-ms-borehole-drill' },
+      update: {},
+      create: { id: 'seed-ms-borehole-drill', projectId: borehole.id, name: 'Drilling started', dueDate: new Date('2026-07-01T00:00:00.000Z'), completed: false }
+    }),
+    prisma.milestone.upsert({
+      where: { id: 'seed-ms-bus-quote' },
+      update: {},
+      create: { id: 'seed-ms-bus-quote', projectId: busFund.id, name: 'Dealer quotes secured', dueDate: new Date('2026-06-30T00:00:00.000Z'), completed: false }
+    })
+  ]);
+
+  // Pledges for the new projects.
+  await Promise.all([
+    prisma.pledge.upsert({
+      where: { id: 'seed-pledge-borehole-mary' },
+      update: {},
+      create: { id: 'seed-pledge-borehole-mary', tenantId: tenant.id, projectId: borehole.id, memberId: mary.id, fundId: buildingFund.id, amount: 100000, fulfilled: 60000, dueDate: new Date('2026-09-01T00:00:00.000Z') }
+    }),
+    prisma.pledge.upsert({
+      where: { id: 'seed-pledge-borehole-peter' },
+      update: {},
+      create: { id: 'seed-pledge-borehole-peter', tenantId: tenant.id, projectId: borehole.id, memberId: peter.id, amount: 50000, fulfilled: 50000 }
+    }),
+    prisma.pledge.upsert({
+      where: { id: 'seed-pledge-bus-daniel' },
+      update: {},
+      create: { id: 'seed-pledge-bus-daniel', tenantId: tenant.id, projectId: busFund.id, memberId: daniel.id, amount: 200000, fulfilled: 25000, dueDate: new Date('2026-12-01T00:00:00.000Z') }
+    })
+  ]);
+
+  // Project tasks (varied TaskStatus + assignee).
+  await Promise.all([
+    prisma.projectTask.upsert({
+      where: { id: 'seed-task-borehole-permit' },
+      update: {},
+      create: { id: 'seed-task-borehole-permit', tenantId: tenant.id, projectId: borehole.id, title: 'Obtain drilling permit', description: 'Apply with WRA.', status: 'DONE', assigneeMemberId: peter.id, dueDate: new Date('2026-03-01T00:00:00.000Z') }
+    }),
+    prisma.projectTask.upsert({
+      where: { id: 'seed-task-borehole-contractor' },
+      update: {},
+      create: { id: 'seed-task-borehole-contractor', tenantId: tenant.id, projectId: borehole.id, title: 'Shortlist drilling contractor', status: 'IN_PROGRESS', assigneeMemberId: daniel.id, dueDate: new Date('2026-06-25T00:00:00.000Z') }
+    }),
+    prisma.projectTask.upsert({
+      where: { id: 'seed-task-borehole-fundraise' },
+      update: {},
+      create: { id: 'seed-task-borehole-fundraise', tenantId: tenant.id, projectId: borehole.id, title: 'Launch fundraising drive', status: 'BLOCKED', assigneeMemberId: mary.id }
+    }),
+    prisma.projectTask.upsert({
+      where: { id: 'seed-task-bus-committee' },
+      update: {},
+      create: { id: 'seed-task-bus-committee', tenantId: tenant.id, projectId: busFund.id, title: 'Form bus committee', status: 'TODO', assigneeMemberId: grace.id, dueDate: new Date('2026-07-15T00:00:00.000Z') }
+    }),
+    prisma.projectTask.upsert({
+      where: { id: 'seed-task-bus-quotes' },
+      update: {},
+      create: { id: 'seed-task-bus-quotes', tenantId: tenant.id, projectId: busFund.id, title: 'Collect dealer quotations', status: 'TODO' }
+    })
+  ]);
+
+  // Events (mix past/upcoming). The seeded Sabbath Worship event already exists above.
+  const [youthMeeting, choirPractice, pastUthMeeting, harvestEvent] = await Promise.all([
+    prisma.event.upsert({
+      where: { id: 'seed-event-youth-meeting' },
+      update: {},
+      create: {
+        id: 'seed-event-youth-meeting',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        departmentId: youthDept.id,
+        name: 'Youth Meeting',
+        type: 'Youth Meeting',
+        startsAt: new Date('2026-06-20T15:00:00.000Z'),
+        capacity: 200
+      }
+    }),
+    prisma.event.upsert({
+      where: { id: 'seed-event-choir-practice' },
+      update: {},
+      create: {
+        id: 'seed-event-choir-practice',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        departmentId: choirDept.id,
+        name: 'Choir Practice',
+        type: 'Choir Practice',
+        startsAt: new Date('2026-06-18T16:00:00.000Z'),
+        capacity: 60
+      }
+    }),
+    prisma.event.upsert({
+      where: { id: 'seed-event-past-youth' },
+      update: {},
+      create: {
+        id: 'seed-event-past-youth',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        departmentId: youthDept.id,
+        name: 'Youth Meeting (May)',
+        type: 'Youth Meeting',
+        startsAt: new Date('2026-05-16T15:00:00.000Z'),
+        capacity: 200
+      }
+    }),
+    prisma.event.upsert({
+      where: { id: 'seed-event-harvest' },
+      update: {},
+      create: {
+        id: 'seed-event-harvest',
+        tenantId: tenant.id,
+        orgUnitId: church.id,
+        name: 'Harvest Thanksgiving',
+        type: 'Sabbath Service',
+        startsAt: new Date('2026-07-25T06:00:00.000Z'),
+        capacity: 2000
+      }
+    })
+  ]);
+
+  // Attendance records against past/seeded events.
+  await Promise.all([
+    prisma.attendanceRecord.upsert({
+      where: { id: 'seed-att-sabbath-mary' },
+      update: {},
+      create: { id: 'seed-att-sabbath-mary', tenantId: tenant.id, eventId: 'seed-event-sabbath', memberId: mary.id, method: 'QR' }
+    }),
+    prisma.attendanceRecord.upsert({
+      where: { id: 'seed-att-sabbath-daniel' },
+      update: {},
+      create: { id: 'seed-att-sabbath-daniel', tenantId: tenant.id, eventId: 'seed-event-sabbath', memberId: daniel.id, method: 'QR' }
+    }),
+    prisma.attendanceRecord.upsert({
+      where: { id: 'seed-att-sabbath-grace' },
+      update: {},
+      create: { id: 'seed-att-sabbath-grace', tenantId: tenant.id, eventId: 'seed-event-sabbath', memberId: grace.id, method: 'MANUAL' }
+    }),
+    prisma.attendanceRecord.upsert({
+      where: { id: 'seed-att-pastyouth-daniel' },
+      update: {},
+      create: { id: 'seed-att-pastyouth-daniel', tenantId: tenant.id, eventId: pastUthMeeting.id, memberId: daniel.id, method: 'QR' }
+    }),
+    prisma.attendanceRecord.upsert({
+      where: { id: 'seed-att-pastyouth-peter' },
+      update: {},
+      create: { id: 'seed-att-pastyouth-peter', tenantId: tenant.id, eventId: pastUthMeeting.id, memberId: peter.id, method: 'MANUAL' }
+    })
+  ]);
+
+  // Communications with delivery rows.
+  const welcomeComm = await prisma.communication.upsert({
+    where: { id: 'seed-comm-welcome' },
+    update: {},
+    create: {
+      id: 'seed-comm-welcome',
+      tenantId: tenant.id,
+      channel: 'SMS',
+      subject: 'Sabbath Reminder',
+      body: 'Join us this Sabbath at 9am for worship. God bless!',
+      segment: 'All Members',
+      createdById: admin.id,
+      status: 'SENT',
+      sentAt: new Date('2026-06-12T08:00:00.000Z')
+    }
+  });
+
+  const youthComm = await prisma.communication.upsert({
+    where: { id: 'seed-comm-youth' },
+    update: {},
+    create: {
+      id: 'seed-comm-youth',
+      tenantId: tenant.id,
+      channel: 'WHATSAPP',
+      subject: 'Youth Camp',
+      body: 'Register for the August youth camp by 31 July.',
+      segment: 'Youth Ministry',
+      targetDepartmentId: youthDept.id,
+      createdById: admin.id,
+      status: 'QUEUED'
+    }
+  });
+
+  await Promise.all([
+    prisma.communicationDelivery.upsert({
+      where: { id: 'seed-deliv-welcome-mary' },
+      update: {},
+      create: { id: 'seed-deliv-welcome-mary', communicationId: welcomeComm.id, recipient: '+254700000245', status: 'DELIVERED', providerRef: 'SMS-SEED-1', deliveredAt: new Date('2026-06-12T08:01:00.000Z') }
+    }),
+    prisma.communicationDelivery.upsert({
+      where: { id: 'seed-deliv-welcome-daniel' },
+      update: {},
+      create: { id: 'seed-deliv-welcome-daniel', communicationId: welcomeComm.id, recipient: '+254700000246', status: 'SENT', providerRef: 'SMS-SEED-2' }
+    }),
+    prisma.communicationDelivery.upsert({
+      where: { id: 'seed-deliv-youth-daniel' },
+      update: {},
+      create: { id: 'seed-deliv-youth-daniel', communicationId: youthComm.id, recipient: '+254700000246', status: 'QUEUED' }
+    }),
+    prisma.communicationDelivery.upsert({
+      where: { id: 'seed-deliv-youth-peter' },
+      update: {},
+      create: { id: 'seed-deliv-youth-peter', communicationId: youthComm.id, recipient: '+254700000248', status: 'QUEUED' }
+    })
+  ]);
+
+  // Pastoral requests from seeded members (varied status).
+  await Promise.all([
+    prisma.pastoralRequest.upsert({
+      where: { id: 'seed-pastoral-mary' },
+      update: {},
+      create: {
+        id: 'seed-pastoral-mary',
+        tenantId: tenant.id,
+        memberId: mary.id,
+        type: 'PASTORAL_VISIT',
+        status: 'SCHEDULED',
+        subject: 'Home dedication',
+        details: 'Requesting a pastor for a home dedication prayer.',
+        preferredDate: new Date('2026-06-28T10:00:00.000Z'),
+        assignedToUserId: admin.id,
+        scheduledAt: new Date('2026-06-28T10:00:00.000Z')
+      }
+    }),
+    prisma.pastoralRequest.upsert({
+      where: { id: 'seed-pastoral-peter' },
+      update: {},
+      create: {
+        id: 'seed-pastoral-peter',
+        tenantId: tenant.id,
+        memberId: peter.id,
+        type: 'COUNSELING',
+        status: 'REQUESTED',
+        subject: 'Family counseling',
+        details: 'Would like to speak with a pastor about a family matter.'
+      }
+    }),
+    prisma.pastoralRequest.upsert({
+      where: { id: 'seed-pastoral-esther' },
+      update: {},
+      create: {
+        id: 'seed-pastoral-esther',
+        tenantId: tenant.id,
+        memberId: esther.id,
+        type: 'PRAYER',
+        status: 'COMPLETED',
+        subject: 'Healing prayer',
+        details: 'Prayer for recovery after illness.',
+        resolutionNote: 'Visited and prayed with member; recovering well.'
+      }
+    })
+  ]);
+
   console.info('Seeded ChurchKE demo tenant:', {
     tenantId: tenant.id,
     demoUsers: ['treasurer@churchke.test', 'admin@churchke.test'],
