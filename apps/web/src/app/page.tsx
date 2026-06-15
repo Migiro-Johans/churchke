@@ -23,9 +23,12 @@ import {
   Grid,
   Layout,
   Menu,
+  Card,
   Modal,
   Segmented,
   Space,
+  Table,
+  Tabs,
   Tag,
   Typography,
   message,
@@ -68,26 +71,19 @@ import { buildContributionColumns } from '@/features/giving/columns';
 import { MemberDrawer } from '@/features/membership/MemberDrawer';
 import { MembershipView } from '@/features/membership/MembershipView';
 import { buildMemberColumns } from '@/features/membership/columns';
-import { OperationsView } from '@/features/operations/OperationsView';
+import PortalView from '@/features/portal/PortalView';
+import ProjectsView from '@/features/projects/ProjectsView';
+import CommunicationsView from '@/features/communications/CommunicationsView';
+import AttendanceView from '@/features/attendance/AttendanceView';
+import DepartmentsView from '@/features/departments/DepartmentsView';
+import EventsView from '@/features/events/EventsView';
+import AdminView from '@/features/admin/AdminView';
 import type { ContributionRow, ManualJournalForm } from '@/features/types';
 import type { ActiveSection } from '@/lib/store';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
-
-const menuItems: MenuProps['items'] = [
-  { key: 'dashboard', icon: <DashboardOutlined />, label: 'Executive Dashboard' },
-  { key: 'membership', icon: <TeamOutlined />, label: 'Membership' },
-  { key: 'treasury', icon: <DollarOutlined />, label: 'Treasury & Giving' },
-  { key: 'accounting', icon: <BankOutlined />, label: 'Accounting' },
-  { key: 'projects', icon: <ProjectOutlined />, label: 'Projects' },
-  { key: 'communications', icon: <MailOutlined />, label: 'Communication Hub' },
-  { key: 'attendance', icon: <AuditOutlined />, label: 'Attendance' },
-  { key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments' },
-  { key: 'events', icon: <CalendarOutlined />, label: 'Events' },
-  { key: 'security', icon: <SafetyCertificateOutlined />, label: 'Security & Audit' }
-];
 
 const fallbackContributionRows: ContributionRow[] = [
   { key: '1', fund: 'Tithe', amount: 1850000, channel: 'M-Pesa', status: 'Reconciled' },
@@ -286,6 +282,19 @@ export default function HomePage() {
   const canManageGiving = hasAnyRole(roles, Permissions.MANAGE_GIVING);
   const canManageMembers = hasAnyRole(roles, Permissions.MANAGE_MEMBERS);
   const canPostAccounting = hasAnyRole(roles, Permissions.POST_ACCOUNTING);
+  const canViewAdmin = hasAnyRole(roles, Permissions.VIEW_ADMIN);
+  const menuItems: MenuProps['items'] = [
+    { key: 'dashboard', icon: <DashboardOutlined />, label: 'Executive Dashboard' },
+    { key: 'portal', icon: <UserOutlined />, label: 'My Portal' },
+    { key: 'membership', icon: <TeamOutlined />, label: 'Membership' },
+    { key: 'accounting', icon: <BankOutlined />, label: 'Accounting & Giving' },
+    { key: 'projects', icon: <ProjectOutlined />, label: 'Projects' },
+    { key: 'communications', icon: <MailOutlined />, label: 'Communication Hub' },
+    { key: 'attendance', icon: <AuditOutlined />, label: 'Attendance' },
+    { key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments' },
+    { key: 'events', icon: <CalendarOutlined />, label: 'Events' },
+    ...(canViewAdmin ? [{ key: 'admin', icon: <SafetyCertificateOutlined />, label: 'Admin' }] : [])
+  ];
   const contributionRows = dashboard.recentContributions.length
     ? dashboard.recentContributions.map((contribution) => ({
         key: contribution.id,
@@ -483,41 +492,86 @@ export default function HomePage() {
                 }}
               />
             ) : activeSection === 'accounting' ? (
-              <AccountingView
-                accounts={accountsQuery.data ?? []}
-                journals={journalRows}
-                accountsByType={accountsByType}
-                accountColumns={accountColumns}
-                journalColumns={journalColumns}
-                isMobile={isMobile}
-                hasToken={hasToken}
-                canPostAccounting={canPostAccounting}
-                accountsLoading={accountsQuery.isFetching}
-                journalsLoading={journalEntriesQuery.isFetching}
-                connectDemoData={connectDemoData}
-                openJournalDrawer={() => {
-                  journalForm.setFieldsValue({
-                    source: 'MANUAL',
-                    debitAccountId: assetAccounts[0]?.id,
-                    creditAccountId: revenueAccounts[0]?.id
-                  });
-                  setJournalDrawerOpen(true);
-                }}
+              <Tabs
+                defaultActiveKey="giving"
+                items={[
+                  {
+                    key: 'giving',
+                    label: (
+                      <span>
+                        <DollarOutlined /> Giving
+                      </span>
+                    ),
+                    children: (
+                      <Card
+                        className="section"
+                        title="Treasury Workbench"
+                        extra={
+                          <Space>
+                            {!hasToken && <Button onClick={connectDemoData}>Connect Demo Data</Button>}
+                            <Button disabled={!canManageGiving} onClick={() => setModalOpen(true)}>Approve Batch</Button>
+                            <Button type="primary" disabled={!canManageGiving} onClick={() => setDrawerOpen(true)}>Record Gift</Button>
+                          </Space>
+                        }
+                      >
+                        <Table
+                          columns={contributionColumns}
+                          dataSource={contributionRows}
+                          pagination={{ pageSize: 8, size: isMobile ? 'small' : 'default' }}
+                          scroll={{ x: 720 }}
+                          size={isMobile ? 'small' : 'middle'}
+                        />
+                      </Card>
+                    )
+                  },
+                  {
+                    key: 'ledger',
+                    label: (
+                      <span>
+                        <BankOutlined /> Ledger
+                      </span>
+                    ),
+                    children: (
+                      <AccountingView
+                        accounts={accountsQuery.data ?? []}
+                        journals={journalRows}
+                        accountsByType={accountsByType}
+                        accountColumns={accountColumns}
+                        journalColumns={journalColumns}
+                        isMobile={isMobile}
+                        hasToken={hasToken}
+                        canPostAccounting={canPostAccounting}
+                        accountsLoading={accountsQuery.isFetching}
+                        journalsLoading={journalEntriesQuery.isFetching}
+                        connectDemoData={connectDemoData}
+                        openJournalDrawer={() => {
+                          journalForm.setFieldsValue({
+                            source: 'MANUAL',
+                            debitAccountId: assetAccounts[0]?.id,
+                            creditAccountId: revenueAccounts[0]?.id
+                          });
+                          setJournalDrawerOpen(true);
+                        }}
+                      />
+                    )
+                  }
+                ]}
               />
-            ) : (
-              <OperationsView
-                section={activeSection}
-                dashboard={dashboard}
-                contributionRows={contributionRows}
-                contributionColumns={contributionColumns}
-                isMobile={isMobile}
-                hasToken={hasToken}
-                canManageGiving={canManageGiving}
-                connectDemoData={connectDemoData}
-                openContributionDrawer={() => setDrawerOpen(true)}
-                openBatchModal={() => setModalOpen(true)}
-              />
-            )}
+            ) : activeSection === 'portal' ? (
+              <PortalView />
+            ) : activeSection === 'projects' ? (
+              <ProjectsView />
+            ) : activeSection === 'communications' ? (
+              <CommunicationsView />
+            ) : activeSection === 'attendance' ? (
+              <AttendanceView />
+            ) : activeSection === 'departments' ? (
+              <DepartmentsView />
+            ) : activeSection === 'events' ? (
+              <EventsView />
+            ) : activeSection === 'admin' ? (
+              <AdminView />
+            ) : null}
           </Content>
         </Layout>
       </Layout>
@@ -525,9 +579,9 @@ export default function HomePage() {
       <nav className="mobile-nav" aria-label="Primary">
         <button type="button" className={`mobile-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`} onClick={() => setActiveSection('dashboard')}><DashboardOutlined /><span>Home</span></button>
         <button type="button" className={`mobile-nav-item ${activeSection === 'membership' ? 'active' : ''}`} onClick={() => setActiveSection('membership')}><TeamOutlined /><span>Members</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'treasury' ? 'active' : ''}`} onClick={() => setActiveSection('treasury')}><DollarOutlined /><span>Giving</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'accounting' ? 'active' : ''}`} onClick={() => setActiveSection('accounting')}><BankOutlined /><span>Ledger</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'security' ? 'active' : ''}`} onClick={() => setActiveSection('security')}><UserOutlined /><span>Portal</span></button>
+        <button type="button" className={`mobile-nav-item ${activeSection === 'accounting' ? 'active' : ''}`} onClick={() => setActiveSection('accounting')}><DollarOutlined /><span>Giving</span></button>
+        <button type="button" className={`mobile-nav-item ${activeSection === 'events' ? 'active' : ''}`} onClick={() => setActiveSection('events')}><CalendarOutlined /><span>Events</span></button>
+        <button type="button" className={`mobile-nav-item ${activeSection === 'portal' ? 'active' : ''}`} onClick={() => setActiveSection('portal')}><UserOutlined /><span>Portal</span></button>
       </nav>
 
       <ContributionDrawer

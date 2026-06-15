@@ -3,15 +3,15 @@ import { create } from 'zustand';
 type ThemeMode = 'light' | 'dark';
 export type ActiveSection =
   | 'dashboard'
+  | 'portal'
   | 'membership'
-  | 'treasury'
   | 'accounting'
   | 'projects'
   | 'communications'
   | 'attendance'
   | 'departments'
   | 'events'
-  | 'security';
+  | 'admin';
 
 type AuthUser = {
   id: string;

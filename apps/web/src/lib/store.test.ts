@@ -10,15 +10,15 @@ describe('useAppStore', () => {
   it('switches active section', () => {
     const sections: ActiveSection[] = [
       'dashboard',
+      'portal',
       'membership',
-      'treasury',
       'accounting',
       'projects',
       'communications',
       'attendance',
       'departments',
       'events',
-      'security'
+      'admin'
     ];
 
     sections.forEach((section) => {
