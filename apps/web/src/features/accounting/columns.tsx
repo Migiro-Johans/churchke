@@ -4,6 +4,7 @@ import React from 'react';
 import { Tag } from 'antd';
 import type { TableProps } from 'antd';
 import type { AccountLookup, JournalEntryRecord } from '@/lib/api';
+import { accountTypeColor, formatCurrency, formatDate } from '@/lib/format';
 
 export function buildAccountColumns(): TableProps<AccountLookup>['columns'] {
   return [
@@ -12,21 +13,21 @@ export function buildAccountColumns(): TableProps<AccountLookup>['columns'] {
     {
       title: 'Type',
       dataIndex: 'type',
-      render: (type: string) => <Tag color={type === 'ASSET' ? 'blue' : type === 'REVENUE' ? 'green' : type === 'EXPENSE' ? 'red' : 'default'}>{type}</Tag>
+      render: (type: string) => <Tag color={accountTypeColor(type)}>{type}</Tag>
     }
   ];
 }
 
 export function buildJournalColumns(): TableProps<JournalEntryRecord>['columns'] {
   return [
-    { title: 'Posted', dataIndex: 'postedAt', width: 140, render: (value: string) => new Date(value).toLocaleDateString() },
+    { title: 'Posted', dataIndex: 'postedAt', width: 140, render: (value: string) => formatDate(value) },
     { title: 'Description', dataIndex: 'description' },
     { title: 'Source', dataIndex: 'source', width: 120, render: (source: string) => <Tag>{source}</Tag> },
     {
       title: 'Amount',
       key: 'amount',
       width: 150,
-      render: (_, entry) => `KES ${entry.lines.reduce((sum, line) => sum + Number(line.debit || 0), 0).toLocaleString()}`
+      render: (_, entry) => formatCurrency(entry.lines.reduce((sum, line) => sum + Number(line.debit || 0), 0))
     },
     {
       title: 'Lines',

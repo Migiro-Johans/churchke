@@ -4,6 +4,7 @@ import React from 'react';
 import { Button, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import type { ContributionRow } from '@/features/types';
+import { contributionStatusColor, formatCurrency } from '@/lib/format';
 
 type ContributionColumnOptions = {
   isMobile: boolean;
@@ -19,12 +20,12 @@ export function buildContributionColumns({
   return [
     { title: 'Fund', dataIndex: 'fund', filters: [{ text: 'Tithe', value: 'Tithe' }], onFilter: (value, record) => record.fund === value },
     { title: 'Member', dataIndex: 'member', responsive: ['lg'], render: (value?: string) => value ?? 'Anonymous' },
-    { title: 'Amount', dataIndex: 'amount', render: (value: number) => `KES ${value.toLocaleString()}`, sorter: (a, b) => a.amount - b.amount },
+    { title: 'Amount', dataIndex: 'amount', render: (value: number) => formatCurrency(value), sorter: (a, b) => a.amount - b.amount },
     { title: 'Channel', dataIndex: 'channel' },
     {
       title: 'Status',
       dataIndex: 'status',
-      render: (status: string) => <Tag color={status === 'PENDING' ? 'gold' : status === 'RECEIPTED' ? 'green' : 'blue'}>{status}</Tag>
+      render: (status: string) => <Tag color={contributionStatusColor(status)}>{status}</Tag>
     },
     {
       title: 'Action',
