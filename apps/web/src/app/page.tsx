@@ -283,15 +283,21 @@ export default function HomePage() {
   const canManageMembers = hasAnyRole(roles, Permissions.MANAGE_MEMBERS);
   const canPostAccounting = hasAnyRole(roles, Permissions.POST_ACCOUNTING);
   const canViewAdmin = hasAnyRole(roles, Permissions.VIEW_ADMIN);
+  const canManageProjects = hasAnyRole(roles, Permissions.MANAGE_PROJECTS);
+  const canManageCommunications = hasAnyRole(roles, Permissions.MANAGE_COMMUNICATIONS);
+  const canManageDepartments = hasAnyRole(roles, Permissions.MANAGE_DEPARTMENTS);
+  const canManageEvents = hasAnyRole(roles, Permissions.MANAGE_EVENTS);
+  // Dashboard, My Portal and Events are visible to every member; staff sections
+  // are gated so members don't see (and 403 against) admin-only modules.
   const menuItems: MenuProps['items'] = [
     { key: 'dashboard', icon: <DashboardOutlined />, label: 'Executive Dashboard' },
     { key: 'portal', icon: <UserOutlined />, label: 'My Portal' },
-    { key: 'membership', icon: <TeamOutlined />, label: 'Membership' },
-    { key: 'accounting', icon: <BankOutlined />, label: 'Accounting & Giving' },
-    { key: 'projects', icon: <ProjectOutlined />, label: 'Projects' },
-    { key: 'communications', icon: <MailOutlined />, label: 'Communication Hub' },
-    { key: 'attendance', icon: <AuditOutlined />, label: 'Attendance' },
-    { key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments' },
+    ...(canManageMembers ? [{ key: 'membership', icon: <TeamOutlined />, label: 'Membership' }] : []),
+    ...(canManageGiving || canPostAccounting ? [{ key: 'accounting', icon: <BankOutlined />, label: 'Accounting & Giving' }] : []),
+    ...(canManageProjects ? [{ key: 'projects', icon: <ProjectOutlined />, label: 'Projects' }] : []),
+    ...(canManageCommunications ? [{ key: 'communications', icon: <MailOutlined />, label: 'Communication Hub' }] : []),
+    ...(canManageEvents ? [{ key: 'attendance', icon: <AuditOutlined />, label: 'Attendance' }] : []),
+    ...(canManageDepartments ? [{ key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments' }] : []),
     { key: 'events', icon: <CalendarOutlined />, label: 'Events' },
     ...(canViewAdmin ? [{ key: 'admin', icon: <SafetyCertificateOutlined />, label: 'Admin' }] : [])
   ];

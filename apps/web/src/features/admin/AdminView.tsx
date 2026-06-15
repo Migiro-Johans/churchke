@@ -27,7 +27,8 @@ export default function AdminView() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
-  const roles = useAppStore((s) => s.currentUser?.roles ?? []);
+  const currentUser = useAppStore((s) => s.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canView = hasAnyRole(roles, ADMIN_ROLES);
 
   const [actionFilter, setActionFilter] = useState<string | undefined>(undefined);

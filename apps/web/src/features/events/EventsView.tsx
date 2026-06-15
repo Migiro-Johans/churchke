@@ -79,7 +79,8 @@ export default function EventsView() {
   const [scope, setScope] = React.useState<EventScope>('upcoming');
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
-  const roles = useAppStore((s) => s.currentUser?.roles ?? []);
+  const currentUser = useAppStore((s) => s.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canManage = hasAnyRole(roles, MANAGE_ROLES);
 
   const eventsQuery = useQuery({ queryKey: ['events', scope], queryFn: () => loadEvents(scope) });

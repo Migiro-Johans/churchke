@@ -58,7 +58,8 @@ export default function CommunicationsView() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const channel = Form.useWatch('channel', form);
 
-  const roles = useAppStore((s) => s.currentUser?.roles ?? []);
+  const currentUser = useAppStore((s) => s.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canBroadcast = hasAnyRole(roles, BROADCAST_ROLES);
 
   const segmentsQuery = useQuery({ queryKey: ['communications', 'segments'], queryFn: loadSegments });

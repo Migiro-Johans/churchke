@@ -56,7 +56,8 @@ export default function DepartmentsView() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [churchYear, setChurchYear] = React.useState<number>(DEFAULT_CHURCH_YEAR);
 
-  const roles = useAppStore((s) => s.currentUser?.roles ?? []);
+  const currentUser = useAppStore((s) => s.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canManage = hasAnyRole(roles, MANAGE_ROLES);
   const canCreate = hasAnyRole(roles, ADMIN_ROLES);
 

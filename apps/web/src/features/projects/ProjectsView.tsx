@@ -75,7 +75,8 @@ export default function ProjectsView() {
   const isMobile = !screens.md;
   const queryClient = useQueryClient();
 
-  const roles = useAppStore((state) => state.currentUser?.roles ?? []);
+  const currentUser = useAppStore((state) => state.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canManage = hasAnyRole(roles, PROJECT_WRITE_ROLES);
 
   const [selectedId, setSelectedId] = React.useState<string | null>(null);

@@ -47,7 +47,8 @@ export default function AttendanceView() {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<RecordFormValues>();
 
-  const roles = useAppStore((s) => s.currentUser?.roles ?? []);
+  const currentUser = useAppStore((s) => s.currentUser);
+  const roles = currentUser?.roles ?? [];
   const canRecord = hasAnyRole(roles, RECORD_ROLES);
 
   const summaryQuery = useQuery({ queryKey: ['attendance', 'summary'], queryFn: loadSummary });
@@ -90,8 +91,8 @@ export default function AttendanceView() {
 
   const renderBreakdown = (rows: AttendanceBreakdown[]) => (
     <Row gutter={[12, 12]}>
-      {rows.map((row) => (
-        <Col xs={12} md={8} key={row.label}>
+      {rows.map((row, idx) => (
+        <Col xs={12} md={8} key={row.label ?? `breakdown-${idx}`}>
           <Card className="metric-card">
             <Statistic title={row.label} value={row.count} />
           </Card>
