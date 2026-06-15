@@ -12,6 +12,14 @@ spec:
       labels:
         app: churchke-api
     spec:
+      initContainers:
+        # Apply pending Prisma migrations before any API replica serves traffic.
+        - name: migrate
+          image: ghcr.io/example/churchke-api:latest
+          command: ["npx", "prisma", "migrate", "deploy"]
+          envFrom:
+            - secretRef:
+                name: churchke-api-secrets
       containers:
         - name: api
           image: ghcr.io/example/churchke-api:latest

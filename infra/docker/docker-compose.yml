@@ -9,6 +9,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U churchke -d churchke"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   api:
     build:
@@ -19,8 +24,11 @@ services:
       JWT_SECRET: local-development-secret
     ports:
       - "4000:4000"
+    # The api image entrypoint runs `prisma migrate deploy` before starting,
+    # so it waits for postgres to be healthy first.
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   web:
     build:

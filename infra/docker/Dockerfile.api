@@ -15,6 +15,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/apps/api/dist ./dist
 COPY --from=build /app/apps/api/package.json ./package.json
+# Prisma schema + migrations are required so the container can run
+# `prisma migrate deploy` against the target database on startup.
+COPY --from=build /app/apps/api/prisma ./prisma
 COPY --from=build /app/node_modules ./node_modules
 EXPOSE 4000
-CMD ["node", "dist/main.js"]
+# Apply any pending migrations before serving traffic, then start the API.
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]

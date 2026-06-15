@@ -5,5 +5,5 @@ coverage
 .env
 .env.local
 *.log
-apps/api/prisma/migrations
+*.tsbuildinfo
 .DS_Store

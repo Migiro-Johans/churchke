@@ -9,6 +9,8 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://churchke:churchke@localhost:5432/churchke?schema=public
     services:
       postgres:
         image: postgres:16-alpine
@@ -31,11 +33,12 @@ jobs:
           cache: npm
       - run: npm install
       - run: npm run prisma:generate
+      - name: Apply database migrations
+        run: npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      - run: npm run lint
+      - run: npm test
         env:
-          DATABASE_URL: postgresql://churchke:churchke@localhost:5432/churchke?schema=public
-      - run: npm run lint --if-present
-      - run: npm test --if-present
+          JWT_SECRET: ci-secret
       - run: npm run build
         env:
-          DATABASE_URL: postgresql://churchke:churchke@localhost:5432/churchke?schema=public
           JWT_SECRET: ci-secret
