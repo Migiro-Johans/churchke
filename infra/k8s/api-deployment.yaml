@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churchke-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: churchke-api
+  template:
+    metadata:
+      labels:
+        app: churchke-api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/example/churchke-api:latest
+          ports:
+            - containerPort: 4000
+          envFrom:
+            - secretRef:
+                name: churchke-api-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/docs
+              port: 4000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churchke-api
+spec:
+  selector:
+    app: churchke-api
+  ports:
+    - port: 4000
+      targetPort: 4000

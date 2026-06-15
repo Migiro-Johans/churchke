@@ -1,0 +1,25 @@
+{
+  "name": "churchke-erp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Enterprise multi-tenant Church ERP for administration, treasury, accounting, communications, and giving.",
+  "scripts": {
+    "dev": "npm run dev --workspace=@churchke/web",
+    "dev:api": "npm run start:dev --workspace=@churchke/api",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces",
+    "test": "npm run test --workspaces",
+    "prisma:generate": "npm run prisma:generate --workspace=@churchke/api",
+    "prisma:migrate": "npm run prisma:migrate --workspace=@churchke/api",
+    "prisma:seed": "npm run prisma:seed --workspace=@churchke/api",
+    "db:setup": "npm run prisma:migrate && npm run prisma:seed"
+  },
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}

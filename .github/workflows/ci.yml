@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: churchke
+          POSTGRES_PASSWORD: churchke
+          POSTGRES_DB: churchke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run prisma:generate
+        env:
+          DATABASE_URL: postgresql://churchke:churchke@localhost:5432/churchke?schema=public
+      - run: npm run lint --if-present
+      - run: npm test --if-present
+      - run: npm run build
+        env:
+          DATABASE_URL: postgresql://churchke:churchke@localhost:5432/churchke?schema=public
+          JWT_SECRET: ci-secret

@@ -1,0 +1,184 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+.erp-shell {
+  background: #f6f8fb;
+  min-height: 100vh;
+}
+
+.erp-sider {
+  border-right: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.brand {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  height: 64px;
+  padding: 0 24px;
+}
+
+.erp-header {
+  align-items: flex-start;
+  background: transparent;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: auto;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.erp-content {
+  padding: 14px 12px 88px;
+}
+
+.section {
+  margin-top: 12px;
+}
+
+.tenant-block h4 {
+  font-size: 18px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.org-path {
+  display: block;
+  font-size: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-actions {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.metric-card .ant-card-body {
+  min-height: 104px;
+  padding: 14px;
+}
+
+.metric-card .ant-statistic-title {
+  font-size: 12px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.metric-card .ant-statistic-content {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.ant-card {
+  border-radius: 8px;
+}
+
+.ant-card-head {
+  min-height: 48px;
+  padding: 0 14px;
+}
+
+.ant-card-body {
+  padding: 14px;
+}
+
+.ant-card-extra .ant-btn {
+  padding-inline: 10px;
+}
+
+.mobile-nav {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid rgba(127, 127, 127, 0.2);
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  left: 0;
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  position: fixed;
+  right: 0;
+  z-index: 100;
+}
+
+.mobile-nav-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: #5b6472;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  font-size: 11px;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 2px;
+}
+
+.mobile-nav-item .anticon {
+  font-size: 18px;
+}
+
+.mobile-nav-item.active {
+  color: #2563eb;
+}
+
+@media (min-width: 768px) {
+  .erp-header {
+    align-items: center;
+    flex-direction: row;
+    height: 72px;
+    padding: 0 24px;
+  }
+
+  .erp-content {
+    padding: 24px;
+  }
+
+  .section {
+    margin-top: 16px;
+  }
+
+  .tenant-block h4 {
+    font-size: 20px;
+  }
+
+  .header-actions {
+    justify-content: flex-end;
+    width: auto;
+  }
+
+  .metric-card .ant-card-body {
+    min-height: 118px;
+    padding: 24px;
+  }
+
+  .metric-card .ant-statistic-title {
+    font-size: 14px;
+  }
+
+  .metric-card .ant-statistic-content {
+    font-size: 24px;
+  }
+
+  .ant-card-head {
+    padding: 0 24px;
+  }
+
+  .ant-card-body {
+    padding: 24px;
+  }
+
+  .mobile-nav {
+    display: none;
+  }
+}

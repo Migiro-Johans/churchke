@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churchke-web
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: churchke-web
+  template:
+    metadata:
+      labels:
+        app: churchke-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/example/churchke-web:latest
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NEXT_PUBLIC_API_URL
+              value: https://erp.example.org/api
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churchke-web
+spec:
+  selector:
+    app: churchke-web
+  ports:
+    - port: 3000
+      targetPort: 3000

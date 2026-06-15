@@ -1,0 +1,436 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgLevel {
+  DIVISION
+  UNION
+  CONFERENCE
+  MISSION
+  DISTRICT
+  CHURCH
+}
+
+enum MemberStatus {
+  ACTIVE
+  MISSING
+  TRANSFERRED_OUT
+  DECEASED
+  VISITOR
+  NEW_CONVERT
+  INACTIVE
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum ContributionChannel {
+  CASH
+  MPESA
+  CARD
+  BANK
+  ONLINE
+  BULK_UPLOAD
+}
+
+enum PaymentStatus {
+  PENDING
+  RECONCILED
+  RECEIPTED
+  FAILED
+  REVERSED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  PAUSED
+  COMPLETE
+  CANCELLED
+}
+
+enum CommunicationChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+  PUSH
+}
+
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model Tenant {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  region    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orgUnits       OrgUnit[]
+  users          User[]
+  roles          Role[]
+  members        Member[]
+  families       Family[]
+  departments    Department[]
+  funds          Fund[]
+  accounts       Account[]
+  contributions  Contribution[]
+  journalEntries JournalEntry[]
+  projects       Project[]
+  events         Event[]
+  communications Communication[]
+  attendance     AttendanceRecord[]
+  auditLogs      AuditLog[]
+}
+
+model OrgUnit {
+  id        String   @id @default(cuid())
+  tenantId  String
+  parentId  String?
+  level     OrgLevel
+  code      String
+  name      String
+  country   String?
+  county    String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant      Tenant    @relation(fields: [tenantId], references: [id])
+  parent      OrgUnit?  @relation("OrgTree", fields: [parentId], references: [id])
+  children    OrgUnit[] @relation("OrgTree")
+  members     Member[]
+  departments Department[]
+  projects    Project[]
+  events      Event[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, level])
+}
+
+model User {
+  id           String    @id @default(cuid())
+  tenantId     String
+  memberId     String?
+  email        String    @unique
+  passwordHash String?
+  name         String
+  mfaEnabled   Boolean   @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  member Member?    @relation(fields: [memberId], references: [id])
+  roles  UserRole[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  tenantId    String
+  key         String
+  name        String
+  description String?
+  permissions Json
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id])
+  users  UserRole[]
+
+  @@unique([tenantId, key])
+}
+
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  roleId    String
+  orgUnitId String?
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId, orgUnitId])
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  address   String?
+  createdAt DateTime @default(now())
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id])
+  members Member[]
+}
+
+model Member {
+  id               String       @id @default(cuid())
+  tenantId         String
+  orgUnitId        String
+  familyId         String?
+  memberNumber     String
+  fullName         String
+  dateOfBirth      DateTime?
+  gender           Gender       @default(UNDISCLOSED)
+  phone            String?
+  email            String?
+  occupation       String?
+  address          String?
+  emergencyContact String?
+  baptismDate      DateTime?
+  marriageDate     DateTime?
+  status           MemberStatus @default(ACTIVE)
+  skills           String[]
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  orgUnit       OrgUnit        @relation(fields: [orgUnitId], references: [id])
+  family        Family?        @relation(fields: [familyId], references: [id])
+  user          User[]
+  contributions Contribution[]
+  attendance    AttendanceRecord[]
+  pledges       Pledge[]
+
+  @@unique([tenantId, memberNumber])
+  @@index([tenantId, status])
+  @@index([orgUnitId])
+}
+
+model Department {
+  id         String   @id @default(cuid())
+  tenantId   String
+  orgUnitId  String
+  name       String
+  objectives String[]
+  budget     Decimal  @default(0)
+  createdAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
+  events Event[]
+  journalLines JournalLine[]
+}
+
+model Fund {
+  id          String   @id @default(cuid())
+  tenantId    String
+  code        String
+  name        String
+  restricted  Boolean  @default(false)
+  description String?
+
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+  contributions Contribution[]
+  journalLines  JournalLine[]
+  pledges       Pledge[]
+
+  @@unique([tenantId, code])
+}
+
+model Account {
+  id        String      @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  type      AccountType
+  parentId  String?
+  isActive  Boolean     @default(true)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  parent Account? @relation("AccountTree", fields: [parentId], references: [id])
+  children Account[] @relation("AccountTree")
+  lines JournalLine[]
+
+  @@unique([tenantId, code])
+}
+
+model Contribution {
+  id              String              @id @default(cuid())
+  tenantId        String
+  memberId        String?
+  fundId          String
+  amount          Decimal
+  channel         ContributionChannel
+  status          PaymentStatus       @default(PENDING)
+  receiptNumber   String?
+  externalRef     String?
+  contributionAt  DateTime            @default(now())
+  createdAt       DateTime            @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  member Member? @relation(fields: [memberId], references: [id])
+  fund   Fund   @relation(fields: [fundId], references: [id])
+
+  @@unique([tenantId, receiptNumber])
+  @@index([tenantId, contributionAt])
+}
+
+model JournalEntry {
+  id          String   @id @default(cuid())
+  tenantId    String
+  churchId    String?
+  description String
+  source      String
+  postedById  String
+  postedAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  lines  JournalLine[]
+}
+
+model JournalLine {
+  id             String  @id @default(cuid())
+  journalEntryId String
+  accountId      String
+  fundId         String?
+  departmentId   String?
+  debit          Decimal @default(0)
+  credit         Decimal @default(0)
+  memo           String?
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id])
+  account      Account      @relation(fields: [accountId], references: [id])
+  fund         Fund?        @relation(fields: [fundId], references: [id])
+  department   Department?  @relation(fields: [departmentId], references: [id])
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  tenantId    String
+  orgUnitId   String
+  name        String
+  category    String
+  budget      Decimal
+  raised      Decimal       @default(0)
+  spent       Decimal       @default(0)
+  progressPct Int           @default(0)
+  status      ProjectStatus @default(PLANNED)
+  startDate   DateTime?
+  endDate     DateTime?
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  orgUnit    OrgUnit     @relation(fields: [orgUnitId], references: [id])
+  milestones Milestone[]
+  pledges    Pledge[]
+}
+
+model Pledge {
+  id        String   @id @default(cuid())
+  tenantId  String
+  projectId String
+  memberId  String?
+  fundId    String?
+  amount    Decimal
+  fulfilled Decimal  @default(0)
+  dueDate   DateTime?
+
+  project Project @relation(fields: [projectId], references: [id])
+  member  Member? @relation(fields: [memberId], references: [id])
+  fund    Fund?   @relation(fields: [fundId], references: [id])
+}
+
+model Milestone {
+  id        String   @id @default(cuid())
+  projectId String
+  name      String
+  dueDate   DateTime?
+  completed Boolean  @default(false)
+
+  project Project @relation(fields: [projectId], references: [id])
+}
+
+model Event {
+  id           String   @id @default(cuid())
+  tenantId     String
+  orgUnitId    String
+  departmentId String?
+  name         String
+  type         String
+  startsAt     DateTime
+  endsAt       DateTime?
+  capacity     Int?
+  ticketed     Boolean  @default(false)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  orgUnit    OrgUnit    @relation(fields: [orgUnitId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  attendance AttendanceRecord[]
+}
+
+model AttendanceRecord {
+  id        String   @id @default(cuid())
+  tenantId  String
+  eventId   String
+  memberId  String?
+  method    String
+  checkedAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  event  Event  @relation(fields: [eventId], references: [id])
+  member Member? @relation(fields: [memberId], references: [id])
+}
+
+model Communication {
+  id        String               @id @default(cuid())
+  tenantId  String
+  channel   CommunicationChannel
+  subject   String?
+  body      String
+  segment   String?
+  status    DeliveryStatus       @default(QUEUED)
+  sentAt    DateTime?
+  createdAt DateTime             @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  deliveries CommunicationDelivery[]
+}
+
+model CommunicationDelivery {
+  id              String         @id @default(cuid())
+  communicationId String
+  recipient       String
+  status          DeliveryStatus @default(QUEUED)
+  providerRef     String?
+  deliveredAt     DateTime?
+
+  communication Communication @relation(fields: [communicationId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  ipAddress String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
