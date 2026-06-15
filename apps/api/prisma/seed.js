@@ -328,6 +328,57 @@ async function main() {
     })
   ]);
 
+  // Member self-service demo login: a member-linked user with only the `member`
+  // role, so the My Portal experience can be exercised end-to-end.
+  const memberUser = await prisma.user.upsert({
+    where: { email: 'member@churchke.test' },
+    update: { passwordHash: demoPasswordHash, memberId: grace.id },
+    create: {
+      tenantId: tenant.id,
+      memberId: grace.id,
+      email: 'member@churchke.test',
+      name: 'Grace Wanjiru',
+      passwordHash: demoPasswordHash
+    }
+  });
+
+  await prisma.userRole.upsert({
+    where: { userId_roleId_orgUnitId: { userId: memberUser.id, roleId: memberRole.id, orgUnitId: church.id } },
+    update: {},
+    create: { userId: memberUser.id, roleId: memberRole.id, orgUnitId: church.id }
+  });
+
+  // Grace's own giving, so the portal "My Giving" (and receipt send) has data.
+  await Promise.all([
+    prisma.contribution.upsert({
+      where: { tenantId_receiptNumber: { tenantId: tenant.id, receiptNumber: 'R-20260613-0004' } },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        memberId: grace.id,
+        fundId: titheFund.id,
+        amount: 32000,
+        channel: 'MPESA',
+        status: 'RECEIPTED',
+        receiptNumber: 'R-20260613-0004',
+        externalRef: 'MPESA-SEED-GRACE-1'
+      }
+    }),
+    prisma.contribution.upsert({
+      where: { tenantId_receiptNumber: { tenantId: tenant.id, receiptNumber: 'R-20260613-0005' } },
+      update: {},
+      create: {
+        tenantId: tenant.id,
+        memberId: grace.id,
+        fundId: offeringFund.id,
+        amount: 5000,
+        channel: 'CASH',
+        status: 'RECEIPTED',
+        receiptNumber: 'R-20260613-0005'
+      }
+    })
+  ]);
+
   // Departments (with budget, objectives, leaderId pointing at a seeded member).
   const [youthDept, choirDept, outreachDept, childrenDept] = await Promise.all([
     prisma.department.upsert({
@@ -802,7 +853,7 @@ async function main() {
 
   console.info('Seeded ChurchKE demo tenant:', {
     tenantId: tenant.id,
-    demoUsers: ['treasurer@churchke.test', 'admin@churchke.test'],
+    demoUsers: ['treasurer@churchke.test', 'admin@churchke.test', 'member@churchke.test'],
     demoPassword: 'ChurchKE123!',
     defaultAccounts: {
       cash: cashAccount.id,
