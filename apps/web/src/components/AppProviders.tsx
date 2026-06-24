@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ConfigProvider, theme } from 'antd';
+import '@ant-design/v5-patch-for-react-19';
+import { App as AntApp, ConfigProvider, theme } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
@@ -32,7 +33,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           }
         }}
       >
-        {children}
+        <AntApp>{children}</AntApp>
       </ConfigProvider>
     </QueryClientProvider>
   );

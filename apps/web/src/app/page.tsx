@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import axios from 'axios';
 import {
   AuditOutlined,
   BankOutlined,
@@ -8,10 +9,12 @@ import {
   DashboardOutlined,
   DollarOutlined,
   FundProjectionScreenOutlined,
+  LogoutOutlined,
   MailOutlined,
   ProjectOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
+  UsergroupAddOutlined,
   UserOutlined
 } from '@ant-design/icons';
 import {
@@ -19,19 +22,19 @@ import {
   Badge,
   Button,
   ConfigProvider,
+  Dropdown,
   Form,
   Grid,
   Layout,
-  Menu,
   Card,
   Modal,
   Segmented,
   Space,
+  Spin,
   Table,
   Tabs,
-  Tag,
   Typography,
-  message,
+  App,
   theme
 } from 'antd';
 import type { MenuProps } from 'antd';
@@ -58,9 +61,10 @@ import {
   type ReconcileContributionInput,
   type RecordContributionInput
 } from '@/lib/api';
-import { hasAnyRole, Permissions } from '@/lib/permissions';
+import { can, canAny, isStaff } from '@/lib/permissions';
 import { useAppStore } from '@/lib/store';
-import { LoginModal } from '@/features/auth/LoginModal';
+import { LoginScreen } from '@/features/auth/LoginScreen';
+import { AppSidebar } from '@/components/AppSidebar';
 import { AccountingView } from '@/features/accounting/AccountingView';
 import { JournalEntryDrawer } from '@/features/accounting/JournalEntryDrawer';
 import { buildAccountColumns, buildJournalColumns } from '@/features/accounting/columns';
@@ -76,12 +80,13 @@ import ProjectsView from '@/features/projects/ProjectsView';
 import CommunicationsView from '@/features/communications/CommunicationsView';
 import AttendanceView from '@/features/attendance/AttendanceView';
 import DepartmentsView from '@/features/departments/DepartmentsView';
+import GroupsView from '@/features/groups/GroupsView';
 import EventsView from '@/features/events/EventsView';
 import AdminView from '@/features/admin/AdminView';
 import type { ContributionRow, ManualJournalForm } from '@/features/types';
 import type { ActiveSection } from '@/lib/store';
 
-const { Header, Sider, Content } = Layout;
+const { Header, Content } = Layout;
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
 
@@ -117,6 +122,7 @@ const fallbackDashboard: DashboardData = {
 
 export default function HomePage() {
   const { themeMode, setThemeMode, activeTenantName, activeSection, setActiveSection, currentUser, setCurrentUser } = useAppStore();
+  const { message } = App.useApp();
   const [form] = Form.useForm<RecordContributionInput>();
   const [reconcileForm] = Form.useForm<ReconcileContributionInput>();
   const [memberForm] = Form.useForm<CreateMemberInput>();
@@ -126,12 +132,17 @@ export default function HomePage() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [memberDrawerOpen, setMemberDrawerOpen] = React.useState(false);
   const [journalDrawerOpen, setJournalDrawerOpen] = React.useState(false);
-  const [loginModalOpen, setLoginModalOpen] = React.useState(false);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [reconcileModalOpen, setReconcileModalOpen] = React.useState(false);
   const [selectedContribution, setSelectedContribution] = React.useState<ContributionRow | null>(null);
   const [memberSearch, setMemberSearch] = React.useState('');
   const [hasToken, setHasToken] = React.useState(false);
+  // Auth gate: `authChecked` flips true once we've inspected the stored token
+  // (and resolved the user if present), so we can show a spinner instead of
+  // flashing the login screen on reload for an already-signed-in user.
+  const [authChecked, setAuthChecked] = React.useState(false);
+  const [demoLoading, setDemoLoading] = React.useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const isDark = themeMode === 'dark';
@@ -262,7 +273,6 @@ export default function HomePage() {
       const user = await loadCurrentUser();
       setCurrentUser(user);
       setHasToken(true);
-      setLoginModalOpen(false);
       loginForm.resetFields();
       await Promise.all([
         dashboardQuery.refetch(),
@@ -273,34 +283,121 @@ export default function HomePage() {
         journalEntriesQuery.refetch()
       ]);
     },
-    onError: () => {
-      message.error('Invalid email or password');
+    onError: (error) => {
+      // A 400 is a validation failure (e.g. password too short); surface the
+      // server's reason. A 401 is genuinely bad credentials.
+      if (axios.isAxiosError(error) && error.response?.status === 400) {
+        const detail = error.response.data?.message;
+        message.error(Array.isArray(detail) ? detail[0] : detail ?? 'Please check your details and try again');
+      } else {
+        message.error('Invalid email or password');
+      }
     }
   });
   const dashboard = dashboardQuery.data ?? fallbackDashboard;
-  const roles = currentUser?.roles ?? [];
-  const canManageGiving = hasAnyRole(roles, Permissions.MANAGE_GIVING);
-  const canManageMembers = hasAnyRole(roles, Permissions.MANAGE_MEMBERS);
-  const canPostAccounting = hasAnyRole(roles, Permissions.POST_ACCOUNTING);
-  const canViewAdmin = hasAnyRole(roles, Permissions.VIEW_ADMIN);
-  const canManageProjects = hasAnyRole(roles, Permissions.MANAGE_PROJECTS);
-  const canManageCommunications = hasAnyRole(roles, Permissions.MANAGE_COMMUNICATIONS);
-  const canManageDepartments = hasAnyRole(roles, Permissions.MANAGE_DEPARTMENTS);
-  const canManageEvents = hasAnyRole(roles, Permissions.MANAGE_EVENTS);
-  // Dashboard, My Portal and Events are visible to every member; staff sections
-  // are gated so members don't see (and 403 against) admin-only modules.
-  const menuItems: MenuProps['items'] = [
-    { key: 'dashboard', icon: <DashboardOutlined />, label: 'Executive Dashboard' },
-    { key: 'portal', icon: <UserOutlined />, label: 'My Portal' },
-    ...(canManageMembers ? [{ key: 'membership', icon: <TeamOutlined />, label: 'Membership' }] : []),
-    ...(canManageGiving || canPostAccounting ? [{ key: 'accounting', icon: <BankOutlined />, label: 'Accounting & Giving' }] : []),
-    ...(canManageProjects ? [{ key: 'projects', icon: <ProjectOutlined />, label: 'Projects' }] : []),
-    ...(canManageCommunications ? [{ key: 'communications', icon: <MailOutlined />, label: 'Communication Hub' }] : []),
-    ...(canManageEvents ? [{ key: 'attendance', icon: <AuditOutlined />, label: 'Attendance' }] : []),
-    ...(canManageDepartments ? [{ key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments' }] : []),
-    { key: 'events', icon: <CalendarOutlined />, label: 'Events' },
-    ...(canViewAdmin ? [{ key: 'admin', icon: <SafetyCertificateOutlined />, label: 'Admin' }] : [])
+  // Denomination-agnostic org hierarchy path (e.g. "Division / Union / … / Church"
+  // for SDA, "Province / Diocese / … / Parish" for Catholic), driven by the
+  // tenant's configured org levels rather than a hardcoded SDA string.
+  const orgPath = (currentUser?.tenant?.orgLevels ?? []).map((level) => level.name).join(' / ');
+  // Configurable membership statuses for this tenant's tradition. Fall back to a
+  // minimal universal set if the tenant predates status definitions.
+  const memberStatusList = currentUser?.tenant?.memberStatuses?.length
+    ? currentUser.tenant.memberStatuses
+    : [
+        { key: 'ACTIVE', name: 'Active', color: 'green', countsAsActive: true },
+        { key: 'VISITOR', name: 'Visitor', color: 'blue', countsAsActive: false },
+        { key: 'INACTIVE', name: 'Inactive', color: 'gold', countsAsActive: false }
+      ];
+  const memberStatusOptions = memberStatusList.map((status) => ({ label: status.name, value: status.key }));
+  const memberStatusMap = Object.fromEntries(
+    memberStatusList.map((status) => [status.key, { name: status.name, color: status.color }])
+  );
+  const canManageGiving = can(currentUser, 'giving:write');
+  const canManageMembers = can(currentUser, 'members:write');
+  const canPostAccounting = canAny(currentUser, ['accounting:post', 'accounting:read']);
+  const canViewAdmin = can(currentUser, 'admin:view');
+  const canManageProjects = can(currentUser, 'projects:write');
+  const canManageCommunications = can(currentUser, 'communications:write');
+  const canManageDepartments = can(currentUser, 'departments:write');
+  const canManageGroups = can(currentUser, 'groups:write');
+  const canRecordAttendance = can(currentUser, 'attendance:record');
+  // The Executive Dashboard is a staff overview — anyone holding a capability
+  // beyond the baseline member portal sees it; plain members get My Portal.
+  const canViewDashboard = isStaff(currentUser);
+  // Navigation is organised into role-gated groups. My Portal and Events are
+  // visible to every member; staff sections (including the Executive Dashboard)
+  // are gated so members don't see (and 403 against) staff-only modules. Empty
+  // groups are dropped so the sidebar never shows a header with nothing under it.
+  const navGroups: { key: string; label: string; children: { key: ActiveSection; icon: React.ReactNode; label: string; show: boolean }[] }[] = [
+    {
+      key: 'overview',
+      label: 'Overview',
+      children: [
+        { key: 'dashboard', icon: <DashboardOutlined />, label: 'Executive Dashboard', show: canViewDashboard },
+        { key: 'portal', icon: <UserOutlined />, label: 'My Portal', show: true }
+      ]
+    },
+    {
+      key: 'people',
+      label: 'People',
+      children: [
+        { key: 'membership', icon: <TeamOutlined />, label: 'Membership', show: canManageMembers },
+        { key: 'groups', icon: <UsergroupAddOutlined />, label: 'Groups', show: canManageGroups },
+        { key: 'attendance', icon: <AuditOutlined />, label: 'Attendance', show: canRecordAttendance },
+        { key: 'departments', icon: <FundProjectionScreenOutlined />, label: 'Departments', show: canManageDepartments }
+      ]
+    },
+    {
+      key: 'finance',
+      label: 'Finance',
+      children: [
+        { key: 'accounting', icon: <BankOutlined />, label: 'Accounting & Giving', show: canManageGiving || canPostAccounting },
+        { key: 'projects', icon: <ProjectOutlined />, label: 'Projects', show: canManageProjects }
+      ]
+    },
+    {
+      key: 'engagement',
+      label: 'Engagement',
+      children: [
+        { key: 'communications', icon: <MailOutlined />, label: 'Communication Hub', show: canManageCommunications },
+        { key: 'events', icon: <CalendarOutlined />, label: 'Events', show: true }
+      ]
+    },
+    {
+      key: 'administration',
+      label: 'Administration',
+      children: [
+        { key: 'admin', icon: <SafetyCertificateOutlined />, label: 'Admin', show: canViewAdmin }
+      ]
+    }
   ];
+  const menuItems: MenuProps['items'] = navGroups
+    .map((group) => ({ ...group, children: group.children.filter((item) => item.show) }))
+    .filter((group) => group.children.length > 0)
+    .map((group) => ({
+      key: group.key,
+      type: 'group' as const,
+      label: group.label,
+      children: group.children.map(({ key, icon, label }) => ({ key, icon, label }))
+    }));
+  // Keep the active section within what the current role may view. The stored
+  // default is 'dashboard', so a member (who can't see it) is moved to their
+  // first available section — otherwise the content area would render a module
+  // their sidebar deliberately hides.
+  const allowedSections = navGroups.flatMap((group) => group.children).filter((item) => item.show).map((item) => item.key);
+  const allowedSectionsKey = allowedSections.join('|');
+  React.useEffect(() => {
+    if (allowedSections.length > 0 && !allowedSections.includes(activeSection)) {
+      setActiveSection(allowedSections[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, allowedSectionsKey]);
+  // Render against the allowed section so the content area never flashes a
+  // hidden module (e.g. the dashboard for a member) before the effect above
+  // syncs the store.
+  const effectiveSection: ActiveSection = allowedSections.includes(activeSection)
+    ? activeSection
+    : allowedSections[0] ?? activeSection;
   const contributionRows = dashboard.recentContributions.length
     ? dashboard.recentContributions.map((contribution) => ({
         key: contribution.id,
@@ -343,13 +440,12 @@ export default function HomePage() {
   }, {});
 
   const contributionColumns = buildContributionColumns({ isMobile, canManageGiving, openReconcileModal });
-  const memberColumns = buildMemberColumns();
+  const memberColumns = buildMemberColumns(memberStatusMap);
   const accountColumns = buildAccountColumns();
   const journalColumns = buildJournalColumns();
 
   React.useEffect(() => {
     const token = window.localStorage.getItem('churchke.token');
-    setHasToken(Boolean(token));
     if (token) {
       loadCurrentUser()
         .then((user) => {
@@ -359,7 +455,11 @@ export default function HomePage() {
         .catch(() => {
           setCurrentUser(null);
           setHasToken(false);
-        });
+        })
+        .finally(() => setAuthChecked(true));
+    } else {
+      setHasToken(false);
+      setAuthChecked(true);
     }
     const handleAuthExpired = () => {
       setHasToken(false);
@@ -372,18 +472,25 @@ export default function HomePage() {
   }, [queryClient]);
 
   const connectDemoData = async () => {
-    await demoLogin();
-    const user = await loadCurrentUser();
-    setCurrentUser(user);
-    setHasToken(true);
-    await Promise.all([
-      dashboardQuery.refetch(),
-      fundsQuery.refetch(),
-      accountsQuery.refetch(),
-      orgUnitsQuery.refetch(),
-      membersQuery.refetch(),
-      journalEntriesQuery.refetch()
-    ]);
+    setDemoLoading(true);
+    try {
+      await demoLogin();
+      const user = await loadCurrentUser();
+      setCurrentUser(user);
+      setHasToken(true);
+      await Promise.all([
+        dashboardQuery.refetch(),
+        fundsQuery.refetch(),
+        accountsQuery.refetch(),
+        orgUnitsQuery.refetch(),
+        membersQuery.refetch(),
+        journalEntriesQuery.refetch()
+      ]);
+    } catch {
+      message.error('Could not load demo data');
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   const submitContribution = (values: RecordContributionInput) => {
@@ -423,47 +530,98 @@ export default function HomePage() {
     logout();
     setHasToken(false);
     setCurrentUser(null);
+    setSidebarCollapsed(false);
     queryClient.clear();
     message.success('Signed out');
   };
 
+  // While we resolve a stored token, show a spinner rather than flashing the
+  // login screen at an already-signed-in user on reload.
+  if (!authChecked) {
+    return (
+      <ConfigProvider theme={{ algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm }}>
+        <div className="app-loading">
+          <Spin size="large" />
+        </div>
+      </ConfigProvider>
+    );
+  }
+
+  // Everything past this point requires authentication.
+  if (!hasToken) {
+    return (
+      <ConfigProvider theme={{ algorithm: theme.defaultAlgorithm }}>
+        <LoginScreen
+          form={loginForm}
+          loading={loginMutation.isPending}
+          demoLoading={demoLoading}
+          onSubmit={submitLogin}
+          onDemoLogin={connectDemoData}
+        />
+      </ConfigProvider>
+    );
+  }
+
   return (
-    <ConfigProvider theme={{ algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm }}>
+    <ConfigProvider
+      theme={{
+        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+        token: {
+          // Drives the Layout (and our transparent header) background in both
+          // modes, so the shell follows the theme instead of a hardcoded colour.
+          colorBgLayout: isDark ? '#0f1623' : '#f6f8fb'
+        },
+        components: {
+          // Layout.Header defaults to dark navy (#001529) regardless of the
+          // algorithm; make it transparent so it inherits the layout background.
+          Layout: { headerBg: 'transparent' }
+        }
+      }}
+    >
       <Layout className="erp-shell">
-        <Sider width={272} breakpoint="lg" collapsedWidth="0" className="erp-sider">
-          <div className="brand">
-            <BankOutlined />
-            <span>ChurchKE ERP</span>
-          </div>
-          <Menu mode="inline" selectedKeys={[activeSection]} items={menuItems} onClick={({ key }) => {
-            setActiveSection(key as ActiveSection);
-          }} />
-        </Sider>
+        <AppSidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
+          menuItems={menuItems}
+          activeSection={effectiveSection}
+          onSelect={setActiveSection}
+          tenantName={activeTenantName}
+          orgPath={orgPath}
+          currentUser={currentUser}
+          onSignOut={signOut}
+          darkMode={isDark}
+        />
         <Layout>
           <Header className="erp-header">
             <Space direction="vertical" size={0} className="tenant-block">
-              <Text type="secondary" className="org-path">Division / Union / Conference / District / Church</Text>
+              {orgPath && <Text type="secondary" className="org-path">{orgPath}</Text>}
               <Title level={4}>{activeTenantName}</Title>
             </Space>
             <Space className="header-actions">
               <Segmented options={['light', 'dark']} value={themeMode} onChange={(value) => setThemeMode(value as 'light' | 'dark')} />
-              {hasToken ? (
-                <Button onClick={signOut}>Sign Out</Button>
-              ) : (
-                <Button type="primary" onClick={() => {
-                  loginForm.setFieldsValue({ email: 'treasurer@churchke.test', password: 'ChurchKE123!' });
-                  setLoginModalOpen(true);
-                }}>Sign In</Button>
-              )}
-              {currentUser && <Tag color="blue">{currentUser.roleNames.join(', ') || currentUser.name}</Tag>}
               <Badge count={7}>
                 <Button icon={<MailOutlined />} />
               </Badge>
-              <Avatar icon={<UserOutlined />} />
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'who', label: currentUser?.name ?? 'Member', disabled: true },
+                    { key: 'role', label: currentUser?.roleNames.join(', ') || 'Member', disabled: true },
+                    { type: 'divider' },
+                    { key: 'signout', icon: <LogoutOutlined />, label: 'Sign Out' }
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'signout') signOut();
+                  }
+                }}
+              >
+                <Avatar icon={<UserOutlined />} style={{ cursor: 'pointer' }} />
+              </Dropdown>
             </Space>
           </Header>
           <Content className="erp-content">
-            {activeSection === 'dashboard' ? (
+            {effectiveSection === 'dashboard' ? (
               <DashboardView
                 dashboard={dashboard}
                 contributionRows={contributionRows}
@@ -480,7 +638,7 @@ export default function HomePage() {
                 openContributionDrawer={() => setDrawerOpen(true)}
                 openBatchModal={() => setModalOpen(true)}
               />
-            ) : activeSection === 'membership' ? (
+            ) : effectiveSection === 'membership' ? (
               <MembershipView
                 dashboard={dashboard}
                 members={memberRows}
@@ -497,7 +655,7 @@ export default function HomePage() {
                   setMemberDrawerOpen(true);
                 }}
               />
-            ) : activeSection === 'accounting' ? (
+            ) : effectiveSection === 'accounting' ? (
               <Tabs
                 defaultActiveKey="giving"
                 items={[
@@ -563,31 +721,33 @@ export default function HomePage() {
                   }
                 ]}
               />
-            ) : activeSection === 'portal' ? (
+            ) : effectiveSection === 'portal' ? (
               <PortalView />
-            ) : activeSection === 'projects' ? (
+            ) : effectiveSection === 'projects' ? (
               <ProjectsView />
-            ) : activeSection === 'communications' ? (
+            ) : effectiveSection === 'communications' ? (
               <CommunicationsView />
-            ) : activeSection === 'attendance' ? (
+            ) : effectiveSection === 'attendance' ? (
               <AttendanceView />
-            ) : activeSection === 'departments' ? (
+            ) : effectiveSection === 'departments' ? (
               <DepartmentsView />
-            ) : activeSection === 'events' ? (
+            ) : effectiveSection === 'groups' ? (
+              <GroupsView />
+            ) : effectiveSection === 'events' ? (
               <EventsView />
-            ) : activeSection === 'admin' ? (
+            ) : effectiveSection === 'admin' ? (
               <AdminView />
             ) : null}
           </Content>
         </Layout>
       </Layout>
 
-      <nav className="mobile-nav" aria-label="Primary">
-        <button type="button" className={`mobile-nav-item ${activeSection === 'dashboard' ? 'active' : ''}`} onClick={() => setActiveSection('dashboard')}><DashboardOutlined /><span>Home</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'membership' ? 'active' : ''}`} onClick={() => setActiveSection('membership')}><TeamOutlined /><span>Members</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'accounting' ? 'active' : ''}`} onClick={() => setActiveSection('accounting')}><DollarOutlined /><span>Giving</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'events' ? 'active' : ''}`} onClick={() => setActiveSection('events')}><CalendarOutlined /><span>Events</span></button>
-        <button type="button" className={`mobile-nav-item ${activeSection === 'portal' ? 'active' : ''}`} onClick={() => setActiveSection('portal')}><UserOutlined /><span>Portal</span></button>
+      <nav className={`mobile-nav${isDark ? ' mobile-nav-dark' : ''}`} aria-label="Primary">
+        <button type="button" className={`mobile-nav-item ${effectiveSection === 'dashboard' ? 'active' : ''}`} onClick={() => setActiveSection('dashboard')}><DashboardOutlined /><span>Home</span></button>
+        <button type="button" className={`mobile-nav-item ${effectiveSection === 'membership' ? 'active' : ''}`} onClick={() => setActiveSection('membership')}><TeamOutlined /><span>Members</span></button>
+        <button type="button" className={`mobile-nav-item ${effectiveSection === 'accounting' ? 'active' : ''}`} onClick={() => setActiveSection('accounting')}><DollarOutlined /><span>Giving</span></button>
+        <button type="button" className={`mobile-nav-item ${effectiveSection === 'events' ? 'active' : ''}`} onClick={() => setActiveSection('events')}><CalendarOutlined /><span>Events</span></button>
+        <button type="button" className={`mobile-nav-item ${effectiveSection === 'portal' ? 'active' : ''}`} onClick={() => setActiveSection('portal')}><UserOutlined /><span>Portal</span></button>
       </nav>
 
       <ContributionDrawer
@@ -606,6 +766,7 @@ export default function HomePage() {
         width={isMobile ? '100%' : 460}
         orgUnitOptions={orgUnitOptions}
         orgUnitsLoading={orgUnitsQuery.isLoading}
+        statusOptions={memberStatusOptions}
         loading={createMemberMutation.isPending}
         onClose={() => setMemberDrawerOpen(false)}
         onSubmit={submitMember}
@@ -625,14 +786,6 @@ export default function HomePage() {
       <Modal title="Approve Treasury Batch" open={modalOpen} onCancel={() => setModalOpen(false)} onOk={() => setModalOpen(false)}>
         <p>Approving this batch posts balanced journal entries, locks receipt numbers, and writes an audit event.</p>
       </Modal>
-
-      <LoginModal
-        form={loginForm}
-        open={loginModalOpen}
-        loading={loginMutation.isPending}
-        onCancel={() => setLoginModalOpen(false)}
-        onSubmit={submitLogin}
-      />
 
       <ReconcileContributionModal
         form={reconcileForm}

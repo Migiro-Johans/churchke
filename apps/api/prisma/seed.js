@@ -1,27 +1,62 @@
 const { PrismaClient } = require('@prisma/client');
 const argon2 = require('argon2');
+const { DENOMINATIONS } = require('./denominations');
 
 const prisma = new PrismaClient();
 
 async function main() {
   const demoPasswordHash = await argon2.hash('ChurchKE123!');
 
+  // The demo tenant is a Seventh-day Adventist church; swap this key to seed a
+  // different tradition (see prisma/denominations.js for the full list).
+  const denominationKey = 'sda';
+  const preset = DENOMINATIONS[denominationKey];
+
   const tenant = await prisma.tenant.upsert({
     where: { slug: 'nairobi-central' },
-    update: {},
+    update: { denomination: denominationKey, worshipDay: preset.worshipDay },
     create: {
       name: 'Nairobi Central Church',
       slug: 'nairobi-central',
-      region: 'Nairobi'
+      region: 'Nairobi',
+      denomination: denominationKey,
+      worshipDay: preset.worshipDay
     }
   });
 
+  // Provision this tenant's configurable org-hierarchy labels from the preset.
+  for (const level of preset.orgLevels) {
+    await prisma.orgLevelDefinition.upsert({
+      where: { tenantId_key: { tenantId: tenant.id, key: level.key } },
+      update: { name: level.name, rank: level.rank },
+      create: { tenantId: tenant.id, key: level.key, name: level.name, rank: level.rank }
+    });
+  }
+
+  // Provision this tenant's configurable membership statuses/stages.
+  for (const s of preset.memberStatuses) {
+    await prisma.memberStatusDefinition.upsert({
+      where: { tenantId_key: { tenantId: tenant.id, key: s.key } },
+      update: { name: s.name, rank: s.rank, color: s.color, countsAsActive: s.countsAsActive },
+      create: {
+        tenantId: tenant.id,
+        key: s.key,
+        name: s.name,
+        rank: s.rank,
+        color: s.color,
+        countsAsActive: s.countsAsActive
+      }
+    });
+  }
+
+  // The local congregation sits at the deepest org level for this denomination.
+  const localLevel = preset.orgLevels[preset.orgLevels.length - 1].key;
   const church = await prisma.orgUnit.upsert({
     where: { tenantId_code: { tenantId: tenant.id, code: 'NCC' } },
-    update: {},
+    update: { level: localLevel },
     create: {
       tenantId: tenant.id,
-      level: 'CHURCH',
+      level: localLevel,
       code: 'NCC',
       name: 'Nairobi Central Church',
       country: 'Kenya',
@@ -30,37 +65,19 @@ async function main() {
     }
   });
 
+  // Seed every role the preset defines (stable keys, denomination-specific
+  // display names) so authorization works for any tradition.
+  for (const role of preset.roles) {
+    await prisma.role.upsert({
+      where: { tenantId_key: { tenantId: tenant.id, key: role.key } },
+      update: { name: role.name, permissions: role.permissions },
+      create: { tenantId: tenant.id, key: role.key, name: role.name, permissions: role.permissions }
+    });
+  }
   const [treasurerRole, adminRole, memberRole] = await Promise.all([
-    prisma.role.upsert({
-      where: { tenantId_key: { tenantId: tenant.id, key: 'treasurer' } },
-      update: {},
-      create: {
-        tenantId: tenant.id,
-        key: 'treasurer',
-        name: 'Treasurer',
-        permissions: ['giving:write', 'accounting:post', 'reports:read']
-      }
-    }),
-    prisma.role.upsert({
-      where: { tenantId_key: { tenantId: tenant.id, key: 'church_admin' } },
-      update: {},
-      create: {
-        tenantId: tenant.id,
-        key: 'church_admin',
-        name: 'Church Admin',
-        permissions: ['members:write', 'giving:write', 'reports:read']
-      }
-    }),
-    prisma.role.upsert({
-      where: { tenantId_key: { tenantId: tenant.id, key: 'member' } },
-      update: {},
-      create: {
-        tenantId: tenant.id,
-        key: 'member',
-        name: 'Member',
-        permissions: ['portal:read']
-      }
-    })
+    prisma.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.id, key: 'treasurer' } } }),
+    prisma.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.id, key: 'church_admin' } } }),
+    prisma.role.findUniqueOrThrow({ where: { tenantId_key: { tenantId: tenant.id, key: 'member' } } })
   ]);
 
   const [cashAccount, mpesaAccount, titheRevenue, offeringRevenue, buildingRevenue] = await Promise.all([
@@ -91,23 +108,20 @@ async function main() {
     })
   ]);
 
-  const [titheFund, offeringFund, buildingFund] = await Promise.all([
-    prisma.fund.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: 'TITHE' } },
-      update: {},
-      create: { tenantId: tenant.id, code: 'TITHE', name: 'Tithe', restricted: false }
-    }),
-    prisma.fund.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: 'OFFERING' } },
-      update: {},
-      create: { tenantId: tenant.id, code: 'OFFERING', name: 'Combined Offering', restricted: false }
-    }),
-    prisma.fund.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: 'BUILDING' } },
-      update: {},
-      create: { tenantId: tenant.id, code: 'BUILDING', name: 'Building Fund', restricted: true }
-    })
-  ]);
+  // Default giving categories come from the denomination preset. The first
+  // three (primary regular gift, secondary, restricted building fund) drive the
+  // demo contributions below, so this stays portable across traditions.
+  const seededFunds = [];
+  for (const fund of preset.funds) {
+    seededFunds.push(
+      await prisma.fund.upsert({
+        where: { tenantId_code: { tenantId: tenant.id, code: fund.code } },
+        update: { name: fund.name, restricted: fund.restricted },
+        create: { tenantId: tenant.id, code: fund.code, name: fund.name, restricted: fund.restricted }
+      })
+    );
+  }
+  const [titheFund, offeringFund, buildingFund] = seededFunds;
 
   const family = await prisma.family.upsert({
     where: { id: 'seed-family-otieno' },
@@ -473,6 +487,85 @@ async function main() {
       create: { departmentId: childrenDept.id, memberId: esther.id, role: 'LEADER' }
     })
   ]);
+
+  // Small groups / fellowship groups (distinct from departments).
+  const cellGroup = await prisma.group.upsert({
+    where: { id: 'seed-group-bethel-cell' },
+    update: {},
+    create: {
+      id: 'seed-group-bethel-cell',
+      tenantId: tenant.id,
+      orgUnitId: church.id,
+      leaderId: peter.id,
+      name: 'Bethel Cell Group',
+      type: 'CELL',
+      description: 'Midweek home fellowship for the Bethel zone.',
+      meetingDay: 'WEDNESDAY',
+      meetingTime: '18:30',
+      location: 'Bethel Estate, House 12'
+    }
+  });
+  const bibleStudy = await prisma.group.upsert({
+    where: { id: 'seed-group-youth-bible-study' },
+    update: {},
+    create: {
+      id: 'seed-group-youth-bible-study',
+      tenantId: tenant.id,
+      orgUnitId: church.id,
+      leaderId: daniel.id,
+      name: 'Youth Bible Study',
+      type: 'BIBLE_STUDY',
+      description: 'Friday evening study for young adults.',
+      meetingDay: 'FRIDAY',
+      meetingTime: '17:00',
+      location: 'Fellowship Hall'
+    }
+  });
+  await Promise.all([
+    prisma.groupMember.upsert({
+      where: { groupId_memberId: { groupId: cellGroup.id, memberId: peter.id } },
+      update: {},
+      create: { groupId: cellGroup.id, memberId: peter.id, role: 'LEADER' }
+    }),
+    prisma.groupMember.upsert({
+      where: { groupId_memberId: { groupId: cellGroup.id, memberId: mary.id } },
+      update: {},
+      create: { groupId: cellGroup.id, memberId: mary.id, role: 'MEMBER' }
+    }),
+    prisma.groupMember.upsert({
+      where: { groupId_memberId: { groupId: cellGroup.id, memberId: grace.id } },
+      update: {},
+      create: { groupId: cellGroup.id, memberId: grace.id, role: 'MEMBER' }
+    }),
+    prisma.groupMember.upsert({
+      where: { groupId_memberId: { groupId: bibleStudy.id, memberId: daniel.id } },
+      update: {},
+      create: { groupId: bibleStudy.id, memberId: daniel.id, role: 'LEADER' }
+    }),
+    prisma.groupMember.upsert({
+      where: { groupId_memberId: { groupId: bibleStudy.id, memberId: esther.id } },
+      update: {},
+      create: { groupId: bibleStudy.id, memberId: esther.id, role: 'MEMBER' }
+    })
+  ]);
+
+  // A demo recurring gift for the portal member (Grace), due next month.
+  await prisma.recurringGift.upsert({
+    where: { id: 'seed-recurring-grace-tithe' },
+    update: {},
+    create: {
+      id: 'seed-recurring-grace-tithe',
+      tenantId: tenant.id,
+      memberId: grace.id,
+      fundId: titheFund.id,
+      amount: 50000,
+      channel: 'MPESA',
+      frequency: 'MONTHLY',
+      status: 'ACTIVE',
+      startDate: new Date('2026-06-01T00:00:00.000Z'),
+      nextRunDate: new Date('2026-07-01T00:00:00.000Z')
+    }
+  });
 
   // Department activities (churchYear 2026, mix of budgeted/actual).
   await Promise.all([

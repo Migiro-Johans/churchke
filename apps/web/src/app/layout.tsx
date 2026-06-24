@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import React from 'react';
+import { AntdRegistry } from '@ant-design/nextjs-registry';
 import { AppProviders } from '@/components/AppProviders';
 import './globals.css';
 
@@ -12,7 +13,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <AppProviders>{children}</AppProviders>
+        <AntdRegistry>
+          <AppProviders>{children}</AppProviders>
+        </AntdRegistry>
       </body>
     </html>
   );

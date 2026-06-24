@@ -2,37 +2,58 @@
 
 import React from 'react';
 import {
+  App,
   Button,
   Card,
   Col,
   Empty,
   Form,
   Grid,
+  InputNumber,
   List,
+  Modal,
+  Popconfirm,
   Progress,
   Row,
+  Select,
   Skeleton,
   Space,
   Statistic,
   Table,
   Tag,
-  Typography,
-  message
+  Typography
 } from 'antd';
 import type { TableProps } from 'antd';
-import { CalendarOutlined, HeartOutlined, MailOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  CalendarOutlined,
+  DollarOutlined,
+  DownloadOutlined,
+  HeartOutlined,
+  MailOutlined,
+  PlusOutlined,
+  SyncOutlined
+} from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
 import { formatCurrency, formatDate, contributionStatusColor } from '@/lib/format';
 import {
   createPortalRequest,
+  createRecurring,
   emailMyReceipt,
+  giveOnce,
   loadMyContributions,
   loadMyPledges,
+  loadMyRecurring,
   loadMyRequests,
+  loadPortalFunds,
+  updateRecurring,
+  type CreateRecurringInput,
+  type GiveOnceInput,
   type PortalContribution,
-  type PortalRequest
+  type PortalRequest,
+  type RecurringGift
 } from './api';
+import { downloadReceiptPdf } from './receipt';
 import { RequestDrawer, type RequestFormValues } from './RequestDrawer';
 
 const { Title, Paragraph, Text } = Typography;
@@ -45,6 +66,28 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
   OTHER: 'Other'
 };
 
+const GIVE_CHANNELS = [
+  { label: 'M-Pesa', value: 'MPESA' },
+  { label: 'Card', value: 'CARD' },
+  { label: 'Online', value: 'ONLINE' }
+];
+
+const FREQUENCIES = [
+  { label: 'Weekly', value: 'WEEKLY' },
+  { label: 'Fortnightly', value: 'FORTNIGHTLY' },
+  { label: 'Monthly', value: 'MONTHLY' },
+  { label: 'Quarterly', value: 'QUARTERLY' },
+  { label: 'Annually', value: 'ANNUALLY' }
+];
+
+const FREQUENCY_LABELS: Record<string, string> = Object.fromEntries(FREQUENCIES.map((f) => [f.value, f.label]));
+
+function recurringStatusColor(status: string): string {
+  if (status === 'ACTIVE') return 'green';
+  if (status === 'PAUSED') return 'gold';
+  return 'default';
+}
+
 function requestStatusColor(status: string): string {
   if (status === 'COMPLETED' || status === 'SCHEDULED') return 'green';
   if (status === 'CANCELLED' || status === 'DECLINED') return 'red';
@@ -53,17 +96,25 @@ function requestStatusColor(status: string): string {
 }
 
 export default function PortalView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const currentUser = useAppStore((s) => s.currentUser);
   const queryClient = useQueryClient();
   const [form] = Form.useForm<RequestFormValues>();
+  const [giveForm] = Form.useForm<GiveOnceInput>();
+  const [recurringForm] = Form.useForm<CreateRecurringInput>();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const [giveOpen, setGiveOpen] = React.useState(false);
+  const [recurringOpen, setRecurringOpen] = React.useState(false);
 
   const contributionsQuery = useQuery({
     queryKey: ['portal', 'contributions'],
     queryFn: loadMyContributions
   });
+
+  const fundsQuery = useQuery({ queryKey: ['portal', 'funds'], queryFn: loadPortalFunds });
+  const recurringQuery = useQuery({ queryKey: ['portal', 'recurring'], queryFn: loadMyRecurring });
 
   const pledgesQuery = useQuery({
     queryKey: ['portal', 'pledges'],
@@ -85,6 +136,37 @@ export default function PortalView() {
     }
   });
 
+  const giveMutation = useMutation({
+    mutationFn: (input: GiveOnceInput) => giveOnce(input),
+    onSuccess: async () => {
+      message.success('Thank you! Your gift has been received.');
+      setGiveOpen(false);
+      giveForm.resetFields();
+      await queryClient.invalidateQueries({ queryKey: ['portal', 'contributions'] });
+    },
+    onError: () => message.error('We could not process your gift. Please try again.')
+  });
+
+  const createRecurringMutation = useMutation({
+    mutationFn: (input: CreateRecurringInput) => createRecurring(input),
+    onSuccess: async () => {
+      message.success('Recurring gift set up.');
+      setRecurringOpen(false);
+      recurringForm.resetFields();
+      await queryClient.invalidateQueries({ queryKey: ['portal', 'recurring'] });
+    },
+    onError: () => message.error('Could not set up the recurring gift.')
+  });
+
+  const updateRecurringMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'PAUSED' | 'CANCELLED' }) => updateRecurring(id, status),
+    onSuccess: async () => {
+      message.success('Recurring gift updated.');
+      await queryClient.invalidateQueries({ queryKey: ['portal', 'recurring'] });
+    },
+    onError: () => message.error('Could not update the recurring gift.')
+  });
+
   const createRequestMutation = useMutation({
     mutationFn: createPortalRequest,
     onSuccess: async () => {
@@ -98,6 +180,17 @@ export default function PortalView() {
     }
   });
 
+  const handleDownloadReceipt = (row: PortalContribution) => {
+    try {
+      downloadReceiptPdf(row, {
+        churchName: currentUser?.tenant?.name ?? 'Church',
+        memberName: currentUser?.name ?? 'Member'
+      });
+    } catch {
+      message.error('Could not generate the receipt. Please try again.');
+    }
+  };
+
   const handleSubmit = (values: RequestFormValues) => {
     createRequestMutation.mutate({
       type: values.type,
@@ -110,6 +203,8 @@ export default function PortalView() {
   const contributions = contributionsQuery.data ?? [];
   const pledges = pledgesQuery.data ?? [];
   const requests = requestsQuery.data ?? [];
+  const recurringGifts = recurringQuery.data ?? [];
+  const fundOptions = (fundsQuery.data ?? []).map((fund) => ({ label: fund.name, value: fund.id }));
 
   const totalGiven = contributions.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
 
@@ -139,14 +234,24 @@ export default function PortalView() {
       align: 'right',
       render: (_, row) =>
         row.status === 'RECEIPTED' ? (
-          <Button
-            size="small"
-            icon={<MailOutlined />}
-            loading={receiptMutation.isPending && receiptMutation.variables === row.id}
-            onClick={() => receiptMutation.mutate(row.id)}
-          >
-            Email/SMS my receipt
-          </Button>
+          <Space size={8} wrap>
+            <Button
+              size="small"
+              type="primary"
+              icon={<DownloadOutlined />}
+              onClick={() => handleDownloadReceipt(row)}
+            >
+              Download
+            </Button>
+            <Button
+              size="small"
+              icon={<MailOutlined />}
+              loading={receiptMutation.isPending && receiptMutation.variables === row.id}
+              onClick={() => receiptMutation.mutate(row.id)}
+            >
+              Email/SMS
+            </Button>
+          </Space>
         ) : null
     }
   ];
@@ -210,7 +315,23 @@ export default function PortalView() {
         </Col>
       </Row>
 
-      <Card className="section" title="My Giving">
+      <Card
+        className="section"
+        title="My Giving"
+        extra={
+          <Button
+            type="primary"
+            icon={<DollarOutlined />}
+            onClick={() => {
+              giveForm.resetFields();
+              giveForm.setFieldsValue({ channel: 'MPESA' });
+              setGiveOpen(true);
+            }}
+          >
+            Give Now
+          </Button>
+        }
+      >
         {contributionsQuery.isLoading ? (
           <Skeleton active />
         ) : contributionsQuery.isError ? (
@@ -224,6 +345,86 @@ export default function PortalView() {
             scroll={{ x: 760 }}
             size={isMobile ? 'small' : 'middle'}
             locale={{ emptyText: <Empty description="No giving recorded yet. Thank you for your faithfulness!" /> }}
+          />
+        )}
+      </Card>
+
+      <Card
+        className="section"
+        title={
+          <span>
+            <SyncOutlined style={{ marginRight: 8 }} />
+            Recurring Giving
+          </span>
+        }
+        extra={
+          <Button
+            icon={<PlusOutlined />}
+            onClick={() => {
+              recurringForm.resetFields();
+              recurringForm.setFieldsValue({ channel: 'MPESA', frequency: 'MONTHLY' });
+              setRecurringOpen(true);
+            }}
+          >
+            Set up recurring
+          </Button>
+        }
+      >
+        {recurringQuery.isLoading ? (
+          <Skeleton active />
+        ) : recurringGifts.length === 0 ? (
+          <Empty description="No recurring gifts. Set one up to give automatically." />
+        ) : (
+          <List
+            itemLayout="horizontal"
+            dataSource={recurringGifts}
+            renderItem={(gift: RecurringGift) => (
+              <List.Item
+                actions={
+                  gift.status === 'CANCELLED'
+                    ? []
+                    : [
+                        gift.status === 'ACTIVE' ? (
+                          <Button
+                            key="pause"
+                            size="small"
+                            onClick={() => updateRecurringMutation.mutate({ id: gift.id, status: 'PAUSED' })}
+                          >
+                            Pause
+                          </Button>
+                        ) : (
+                          <Button
+                            key="resume"
+                            size="small"
+                            onClick={() => updateRecurringMutation.mutate({ id: gift.id, status: 'ACTIVE' })}
+                          >
+                            Resume
+                          </Button>
+                        ),
+                        <Popconfirm
+                          key="cancel"
+                          title="Cancel this recurring gift?"
+                          onConfirm={() => updateRecurringMutation.mutate({ id: gift.id, status: 'CANCELLED' })}
+                        >
+                          <Button size="small" danger>
+                            Cancel
+                          </Button>
+                        </Popconfirm>
+                      ]
+                }
+              >
+                <List.Item.Meta
+                  title={
+                    <Space wrap>
+                      <Text strong>{formatCurrency(gift.amount)}</Text>
+                      <Text type="secondary">{gift.fund}</Text>
+                      <Tag color={recurringStatusColor(gift.status)}>{gift.status}</Tag>
+                    </Space>
+                  }
+                  description={`${FREQUENCY_LABELS[gift.frequency] ?? gift.frequency} · ${gift.channel} · next ${formatDate(gift.nextRunDate)}`}
+                />
+              </List.Item>
+            )}
           />
         )}
       </Card>
@@ -293,6 +494,51 @@ export default function PortalView() {
           />
         )}
       </Card>
+
+      <Modal
+        title="Give Now"
+        open={giveOpen}
+        okText="Give"
+        confirmLoading={giveMutation.isPending}
+        onCancel={() => setGiveOpen(false)}
+        onOk={() => giveForm.submit()}
+      >
+        <Form form={giveForm} layout="vertical" onFinish={(values) => giveMutation.mutate(values)}>
+          <Form.Item label="Fund" name="fundId" rules={[{ required: true, message: 'Select a fund' }]}>
+            <Select options={fundOptions} loading={fundsQuery.isLoading} placeholder="Where would you like to give?" />
+          </Form.Item>
+          <Form.Item label="Amount" name="amount" rules={[{ required: true, message: 'Enter an amount' }]}>
+            <InputNumber min={1} style={{ width: '100%' }} placeholder="1000" />
+          </Form.Item>
+          <Form.Item label="Method" name="channel" rules={[{ required: true, message: 'Select a method' }]}>
+            <Select options={GIVE_CHANNELS} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Set up Recurring Giving"
+        open={recurringOpen}
+        okText="Set up"
+        confirmLoading={createRecurringMutation.isPending}
+        onCancel={() => setRecurringOpen(false)}
+        onOk={() => recurringForm.submit()}
+      >
+        <Form form={recurringForm} layout="vertical" onFinish={(values) => createRecurringMutation.mutate(values)}>
+          <Form.Item label="Fund" name="fundId" rules={[{ required: true, message: 'Select a fund' }]}>
+            <Select options={fundOptions} loading={fundsQuery.isLoading} />
+          </Form.Item>
+          <Form.Item label="Amount" name="amount" rules={[{ required: true, message: 'Enter an amount' }]}>
+            <InputNumber min={1} style={{ width: '100%' }} placeholder="1000" />
+          </Form.Item>
+          <Form.Item label="Frequency" name="frequency" rules={[{ required: true, message: 'Select a frequency' }]}>
+            <Select options={FREQUENCIES} />
+          </Form.Item>
+          <Form.Item label="Method" name="channel" rules={[{ required: true, message: 'Select a method' }]}>
+            <Select options={GIVE_CHANNELS} />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <RequestDrawer
         form={form}

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { CommunicationChannel, DeliveryStatus, MemberStatus } from '@prisma/client';
+import { CommunicationChannel, DeliveryStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma.service';
 import { EmailService } from '../integrations/email.service';
 import { SmsService } from '../integrations/sms.service';
@@ -152,8 +152,12 @@ export class CommunicationsService {
     }
 
     if (segment.startsWith('STATUS:')) {
-      const status = segment.slice('STATUS:'.length) as MemberStatus;
-      if (!Object.values(MemberStatus).includes(status)) {
+      const status = segment.slice('STATUS:'.length);
+      // Validate against the tenant's configured statuses (denomination-agnostic).
+      const known = await this.prisma.memberStatusDefinition.findUnique({
+        where: { tenantId_key: { tenantId, key: status } }
+      });
+      if (!known) {
         throw new BadRequestException('Unknown member status in segment');
       }
       const members = await this.prisma.member.findMany({

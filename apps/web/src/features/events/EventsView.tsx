@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  App,
   Button,
   Card,
   Col,
@@ -21,14 +22,13 @@ import {
   Statistic,
   Switch,
   Table,
-  Tag,
-  message
+  Tag
 } from 'antd';
 import { CalendarOutlined, DeleteOutlined, PlusOutlined, TeamOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import {
   createEvent,
   deleteEvent,
@@ -41,8 +41,6 @@ import {
   type EventType
 } from './api';
 import { eventTypeColor, formatDateTime } from './columns';
-
-const MANAGE_ROLES = ['church_admin', 'district_pastor', 'department_leader'];
 
 const SCOPE_OPTIONS: Array<{ label: string; value: EventScope }> = [
   { label: 'Upcoming', value: 'upcoming' },
@@ -72,6 +70,7 @@ type EventFormValues = {
 };
 
 export default function EventsView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const queryClient = useQueryClient();
@@ -80,8 +79,7 @@ export default function EventsView() {
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   const currentUser = useAppStore((s) => s.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canManage = hasAnyRole(roles, MANAGE_ROLES);
+  const canManage = can(currentUser, 'events:write');
 
   const eventsQuery = useQuery({ queryKey: ['events', scope], queryFn: () => loadEvents(scope) });
   const orgUnitsQuery = useQuery({ queryKey: ['events', 'org-units'], queryFn: loadEventOrgUnits });

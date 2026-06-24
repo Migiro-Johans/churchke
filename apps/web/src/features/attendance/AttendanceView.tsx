@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Alert,
+  App,
   Button,
   Card,
   Col,
@@ -15,13 +16,12 @@ import {
   Space,
   Statistic,
   Table,
-  Tag,
-  message
+  Tag
 } from 'antd';
 import { CheckCircleOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { formatDate } from '@/lib/format';
 import {
   loadEvents,
@@ -34,22 +34,20 @@ import {
 } from './api';
 import { buildEventColumns, eventTypeColor } from './columns';
 
-const RECORD_ROLES = ['church_admin', 'district_pastor', 'department_leader'];
-
 type RecordFormValues = {
   eventId: string;
   memberIds: string[];
 };
 
 export default function AttendanceView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const queryClient = useQueryClient();
   const [form] = Form.useForm<RecordFormValues>();
 
   const currentUser = useAppStore((s) => s.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canRecord = hasAnyRole(roles, RECORD_ROLES);
+  const canRecord = can(currentUser, 'attendance:record');
 
   const summaryQuery = useQuery({ queryKey: ['attendance', 'summary'], queryFn: loadSummary });
   const eventsQuery = useQuery({ queryKey: ['attendance', 'events'], queryFn: loadEvents });

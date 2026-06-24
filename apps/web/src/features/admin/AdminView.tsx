@@ -17,19 +17,16 @@ import {
 import { ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { loadAuditLogs, loadRoles, loadSecurityOverview, loadUsers } from './api';
 import { buildAuditColumns, buildRoleColumns, buildUserColumns } from './columns';
-
-const ADMIN_ROLES = ['church_admin', 'platform_admin', 'auditor'];
 
 export default function AdminView() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
   const currentUser = useAppStore((s) => s.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canView = hasAnyRole(roles, ADMIN_ROLES);
+  const canView = can(currentUser, 'admin:view');
 
   const [actionFilter, setActionFilter] = useState<string | undefined>(undefined);
   const [entityFilter, setEntityFilter] = useState<string | undefined>(undefined);

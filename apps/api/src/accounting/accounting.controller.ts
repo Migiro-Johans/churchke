@@ -3,30 +3,30 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AccountingService } from './accounting.service';
 import { PostJournalEntryDto } from './dto';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 
 @ApiTags('Accounting')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('accounting')
 export class AccountingController {
   constructor(private readonly accounting: AccountingService) {}
 
   @Get('accounts')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('accounting:read', 'accounting:post')
   accounts(@Req() request: { user: { tenantId: string } }) {
     return this.accounting.listAccounts(request.user.tenantId);
   }
 
   @Get('journal-entries')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('accounting:read', 'accounting:post')
   journalEntries(@Req() request: { user: { tenantId: string } }, @Query('take') take?: string) {
     return this.accounting.listJournalEntries(request.user.tenantId, take ? Number(take) : undefined);
   }
 
   @Post('journal-entries')
-  @Roles('treasurer', 'church_admin')
+  @RequirePermission('accounting:post')
   postJournalEntry(
     @Req() request: { user: { sub: string; tenantId: string } },
     @Body() body: PostJournalEntryDto
@@ -39,13 +39,13 @@ export class AccountingController {
   }
 
   @Get('trial-balance')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('accounting:read', 'accounting:post')
   trialBalance(@Req() request: { user: { tenantId: string } }) {
     return this.accounting.trialBalance(request.user.tenantId);
   }
 
   @Get('budget-vs-actual')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('accounting:read', 'accounting:post')
   budgetVsActual(@Req() request: { user: { tenantId: string } }, @Query('churchYear') churchYear?: string) {
     return this.accounting.budgetVsActual(request.user.tenantId, churchYear ? Number(churchYear) : undefined);
   }

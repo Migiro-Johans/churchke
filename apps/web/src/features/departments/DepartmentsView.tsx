@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  App,
   Button,
   Card,
   Col,
@@ -17,14 +18,13 @@ import {
   Table,
   Tabs,
   Tag,
-  Typography,
-  message
+  Typography
 } from 'antd';
 import type { TableProps } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { formatCurrency } from '@/lib/format';
 import {
   createDepartment,
@@ -42,11 +42,10 @@ import { BudgetTab } from './BudgetTab';
 
 const { Text } = Typography;
 
-const MANAGE_ROLES = ['church_admin', 'department_leader'];
-const ADMIN_ROLES = ['church_admin'];
 const DEFAULT_CHURCH_YEAR = 2026;
 
 export default function DepartmentsView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const drawerWidth = isMobile ? '100%' : 480;
@@ -57,9 +56,8 @@ export default function DepartmentsView() {
   const [churchYear, setChurchYear] = React.useState<number>(DEFAULT_CHURCH_YEAR);
 
   const currentUser = useAppStore((s) => s.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canManage = hasAnyRole(roles, MANAGE_ROLES);
-  const canCreate = hasAnyRole(roles, ADMIN_ROLES);
+  const canManage = can(currentUser, 'departments:write');
+  const canCreate = can(currentUser, 'departments:admin');
 
   const departmentsQuery = useQuery({ queryKey: ['departments', 'list'], queryFn: loadDepartments });
   const orgUnitsQuery = useQuery({ queryKey: ['departments', 'org-units'], queryFn: loadOrgUnits, enabled: drawerOpen });

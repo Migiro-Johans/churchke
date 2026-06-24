@@ -11,6 +11,7 @@ import { PrismaService } from './common/prisma.service';
 import { DepartmentsModule } from './departments/departments.module';
 import { EventsModule } from './events/events.module';
 import { GivingModule } from './giving/giving.module';
+import { GroupsModule } from './groups/groups.module';
 import { HealthModule } from './health/health.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { MembershipModule } from './membership/membership.module';
@@ -34,6 +35,7 @@ import { ProjectsModule } from './projects/projects.module';
     CommunicationsModule,
     AttendanceModule,
     DepartmentsModule,
+    GroupsModule,
     EventsModule,
     AdminModule
   ],

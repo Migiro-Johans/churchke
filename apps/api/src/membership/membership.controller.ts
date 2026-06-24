@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 import { CreateMemberDto } from './dto';
 import { MembershipService } from './membership.service';
 
@@ -14,19 +14,19 @@ type AuthenticatedRequest = {
 
 @ApiTags('Membership')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('membership')
 export class MembershipController {
   constructor(private readonly membership: MembershipService) {}
 
   @Get('org-units')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('members:read', 'members:write')
   orgUnits(@Req() request: AuthenticatedRequest) {
     return this.membership.listOrgUnits(request.user.tenantId);
   }
 
   @Get('members')
-  @Roles('treasurer', 'church_admin', 'auditor')
+  @RequirePermission('members:read', 'members:write')
   members(
     @Req() request: AuthenticatedRequest,
     @Query('search') search?: string,
@@ -36,7 +36,7 @@ export class MembershipController {
   }
 
   @Post('members')
-  @Roles('church_admin')
+  @RequirePermission('members:write')
   createMember(@Req() request: AuthenticatedRequest, @Body() body: CreateMemberDto) {
     return this.membership.createMember(request.user.tenantId, body);
   }

@@ -192,10 +192,16 @@ export type AuthUser = {
   name: string;
   roles: string[];
   roleNames: string[];
+  // Effective capabilities resolved from the user's roles — the UI gates on these.
+  capabilities: string[];
   tenant: {
     id: string;
     name: string;
     slug: string;
+    denomination?: string | null;
+    worshipDay?: string | null;
+    orgLevels?: Array<{ key: string; name: string; rank: number }>;
+    memberStatuses?: Array<{ key: string; name: string; color: string; countsAsActive: boolean }>;
   };
   member?: {
     id: string;

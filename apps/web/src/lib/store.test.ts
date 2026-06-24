@@ -34,6 +34,7 @@ describe('useAppStore', () => {
       name: 'Admin',
       roles: ['church_admin'],
       roleNames: ['Church Admin'],
+      capabilities: ['members:write', 'giving:write'],
       tenant: { id: 'tenant-1', name: 'Demo Church', slug: 'demo' }
     });
     expect(useAppStore.getState().currentUser?.roles).toContain('church_admin');

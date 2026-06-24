@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 import { AttendanceService } from './attendance.service';
 import { BulkCheckInDto, CheckInDto } from './dto';
 
@@ -16,13 +16,13 @@ type AuthenticatedRequest = {
 
 @ApiTags('Attendance')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('attendance')
 export class AttendanceController {
   constructor(private readonly attendance: AttendanceService) {}
 
   @Get('events')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin', 'treasurer', 'auditor')
+  @RequirePermission('attendance:record', 'reports:read')
   listEvents(
     @Req() request: AuthenticatedRequest,
     @Query('from') from?: string,
@@ -32,25 +32,25 @@ export class AttendanceController {
   }
 
   @Post('check-in')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin')
+  @RequirePermission('attendance:record')
   checkIn(@Req() request: AuthenticatedRequest, @Body() body: CheckInDto) {
     return this.attendance.checkIn(request.user.tenantId, request.user.sub, body);
   }
 
   @Post('bulk')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin')
+  @RequirePermission('attendance:record')
   bulkCheckIn(@Req() request: AuthenticatedRequest, @Body() body: BulkCheckInDto) {
     return this.attendance.bulkCheckIn(request.user.tenantId, request.user.sub, body);
   }
 
   @Get('event/:eventId')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin', 'treasurer', 'auditor')
+  @RequirePermission('attendance:record', 'reports:read')
   listEventRecords(@Req() request: AuthenticatedRequest, @Param('eventId') eventId: string) {
     return this.attendance.listEventRecords(request.user.tenantId, eventId);
   }
 
   @Get('report')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin', 'treasurer', 'auditor')
+  @RequirePermission('attendance:record', 'reports:read')
   report(
     @Req() request: AuthenticatedRequest,
     @Query('eventId') eventId?: string,
@@ -62,7 +62,7 @@ export class AttendanceController {
   }
 
   @Get('summary')
-  @Roles('church_admin', 'district_pastor', 'department_leader', 'platform_admin', 'treasurer', 'auditor')
+  @RequirePermission('attendance:record', 'reports:read')
   summary(@Req() request: AuthenticatedRequest) {
     return this.attendance.summary(request.user.tenantId);
   }

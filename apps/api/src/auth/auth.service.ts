@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import * as argon2 from 'argon2';
 import { createHmac } from 'node:crypto';
 import { PrismaService } from '../common/prisma.service';
+import { resolveCapabilities } from './capabilities';
 
 @Injectable()
 export class AuthService {
@@ -57,23 +58,40 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
-        tenant: { select: { id: true, name: true, slug: true } },
+        tenant: { select: { id: true, name: true, slug: true, denomination: true, worshipDay: true } },
         roles: {
           include: {
-            role: { select: { key: true, name: true } }
+            role: { select: { key: true, name: true, permissions: true } }
           }
         },
         member: { select: { id: true, memberNumber: true, fullName: true } }
       }
     });
     if (!user) throw new UnauthorizedException('User not found');
+    // The tenant's configurable org hierarchy (denomination-agnostic), ordered
+    // broadest-first, so the UI can render the org path for any tradition.
+    const orgLevels = await this.prisma.orgLevelDefinition.findMany({
+      where: { tenantId: user.tenantId },
+      orderBy: { rank: 'asc' },
+      select: { key: true, name: true, rank: true }
+    });
+    // Configurable membership statuses for this tenant's tradition, so the UI
+    // can populate status pickers and colour tags without a hardcoded enum.
+    const memberStatuses = await this.prisma.memberStatusDefinition.findMany({
+      where: { tenantId: user.tenantId },
+      orderBy: { rank: 'asc' },
+      select: { key: true, name: true, color: true, countsAsActive: true }
+    });
     return {
       id: user.id,
       email: user.email,
       name: user.name,
-      tenant: user.tenant,
+      tenant: { ...user.tenant, orgLevels, memberStatuses },
       roles: user.roles.map((userRole) => userRole.role.key),
       roleNames: user.roles.map((userRole) => userRole.role.name),
+      // Effective capability union across all assigned roles — the UI gates on
+      // these, not on the role keys above.
+      capabilities: resolveCapabilities(user.roles.map((userRole) => userRole.role)),
       member: user.member,
       mfaEnabled: user.mfaEnabled,
       lastLoginAt: user.lastLoginAt
@@ -95,7 +113,8 @@ export class AuthService {
         sub: user.id,
         email: user.email,
         tenantId: user.tenantId,
-        roles: user.roles.map((userRole) => userRole.role.key)
+        roles: user.roles.map((userRole) => userRole.role.key),
+        capabilities: resolveCapabilities(user.roles.map((userRole) => userRole.role))
       }),
       mfaRequired: false as const
     };

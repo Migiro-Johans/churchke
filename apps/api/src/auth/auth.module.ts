@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard } from './jwt.guard';
 import { RolesGuard } from './roles.guard';
+import { PermissionGuard } from './permission.guard';
 
 @Module({
   imports: [
@@ -18,8 +19,8 @@ import { RolesGuard } from './roles.guard';
       })
     })
   ],
-  providers: [AuthService, PrismaService, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, PrismaService, JwtAuthGuard, RolesGuard, PermissionGuard],
   controllers: [AuthController],
-  exports: [JwtModule, JwtAuthGuard, RolesGuard]
+  exports: [JwtModule, JwtAuthGuard, RolesGuard, PermissionGuard]
 })
 export class AuthModule {}

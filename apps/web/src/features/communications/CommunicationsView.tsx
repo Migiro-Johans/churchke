@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Alert,
+  App,
   Button,
   Card,
   Col,
@@ -17,13 +18,12 @@ import {
   Space,
   Statistic,
   Table,
-  Tag,
-  message
+  Tag
 } from 'antd';
 import { SendOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { formatDate } from '@/lib/format';
 import {
   loadBroadcasts,
@@ -41,8 +41,6 @@ const CHANNEL_OPTIONS: Array<{ label: string; value: CommunicationChannel }> = [
   { label: 'Push', value: 'PUSH' }
 ];
 
-const BROADCAST_ROLES = ['church_admin', 'district_pastor', 'department_leader'];
-
 type ComposeFormValues = {
   channel: CommunicationChannel;
   segment: string;
@@ -51,6 +49,7 @@ type ComposeFormValues = {
 };
 
 export default function CommunicationsView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const queryClient = useQueryClient();
@@ -59,8 +58,7 @@ export default function CommunicationsView() {
   const channel = Form.useWatch('channel', form);
 
   const currentUser = useAppStore((s) => s.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canBroadcast = hasAnyRole(roles, BROADCAST_ROLES);
+  const canBroadcast = can(currentUser, 'communications:write');
 
   const segmentsQuery = useQuery({ queryKey: ['communications', 'segments'], queryFn: loadSegments });
   const broadcastsQuery = useQuery({ queryKey: ['communications', 'list'], queryFn: loadBroadcasts });

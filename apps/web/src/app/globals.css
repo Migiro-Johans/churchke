@@ -5,22 +5,255 @@ body {
 }
 
 .erp-shell {
-  background: #f6f8fb;
   min-height: 100vh;
 }
 
 .erp-sider {
   border-right: 1px solid rgba(127, 127, 127, 0.18);
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  /* Sidebar is hidden on small screens; the bottom mobile-nav takes over. */
+  display: none;
+}
+
+.erp-sider .ant-layout-sider-children {
+  height: 100%;
+}
+
+.sider-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.sider-org {
+  border-bottom: 1px solid rgba(127, 127, 127, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 20px 14px;
+}
+
+.sider-org-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sider-org-name {
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.sider-org-path {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sider-menu {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
+}
+
+.sider-menu .ant-menu {
+  border-inline-end: 0 !important;
+}
+
+.sider-footer {
+  border-top: 1px solid rgba(127, 127, 127, 0.14);
+  padding: 12px;
+}
+
+.profile-card {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.profile-role {
+  align-self: flex-start;
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.profile-signout {
+  margin-left: auto;
+}
+
+.profile-collapsed {
+  display: flex;
+  height: auto;
+  justify-content: center;
+  padding: 4px 0;
+  width: 100%;
+}
+
+.app-loading {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login-screen {
+  display: flex;
+  min-height: 100vh;
+}
+
+.login-aside {
+  background: linear-gradient(160deg, #1e3a8a 0%, #2563eb 60%, #3b82f6 100%);
+  color: #fff;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  width: 42%;
+}
+
+.login-aside-brand {
+  align-items: center;
+  display: flex;
+  font-size: 20px;
+  font-weight: 700;
+  gap: 10px;
+}
+
+.login-aside-title {
+  color: #fff !important;
+  margin-bottom: 16px !important;
+}
+
+.login-aside-sub {
+  color: rgba(255, 255, 255, 0.85);
+  display: block;
+  font-size: 16px;
+  margin-bottom: 24px;
+}
+
+.login-aside-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.login-aside-list li {
+  border-left: 2px solid rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.9);
+  padding-left: 12px;
+}
+
+.login-aside-foot {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 13px;
+}
+
+.login-main {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  max-width: 380px;
+  width: 100%;
+}
+
+.login-card-brand {
+  align-items: center;
+  color: #2563eb;
+  display: flex;
+  font-size: 18px;
+  font-weight: 700;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.login-card-title {
+  margin-bottom: 4px !important;
+}
+
+.login-form {
+  margin-top: 20px;
+}
+
+.login-hint {
+  display: block;
+  font-size: 12px;
+  margin-top: 12px;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .erp-sider {
+    display: block;
+  }
+
+  .login-aside {
+    display: flex;
+  }
 }
 
 .brand {
   align-items: center;
   display: flex;
+  justify-content: space-between;
   gap: 10px;
   font-size: 18px;
   font-weight: 700;
   height: 64px;
-  padding: 0 24px;
+  padding: 0 20px;
+}
+
+.brand-id {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  color: #2563eb;
+  font-size: 22px;
+}
+
+.brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Plain span doesn't inherit antd's theme token, so colour it for the dark sider. */
+.ant-layout-sider-dark .brand-name {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.erp-sider.ant-layout-sider-collapsed .brand {
+  justify-content: center;
+  padding: 0;
 }
 
 .erp-header {
@@ -130,6 +363,20 @@ body {
 
 .mobile-nav-item.active {
   color: #2563eb;
+}
+
+/* Dark-mode variant, toggled from the shell when the dark algorithm is active. */
+.mobile-nav-dark {
+  background: rgba(17, 22, 35, 0.96);
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.mobile-nav-dark .mobile-nav-item {
+  color: #9aa4b2;
+}
+
+.mobile-nav-dark .mobile-nav-item.active {
+  color: #3b82f6;
 }
 
 @media (min-width: 768px) {

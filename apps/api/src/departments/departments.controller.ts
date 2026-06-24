@@ -12,8 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 import { DepartmentsService } from './departments.service';
 import {
   AddDepartmentMemberDto,
@@ -33,7 +33,7 @@ type AuthenticatedRequest = {
 
 @ApiTags('Departments')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('departments')
 export class DepartmentsController {
   constructor(private readonly departments: DepartmentsService) {}
@@ -44,13 +44,13 @@ export class DepartmentsController {
   }
 
   @Post()
-  @Roles('church_admin', 'platform_admin')
+  @RequirePermission('departments:admin')
   createDepartment(@Req() request: AuthenticatedRequest, @Body() body: CreateDepartmentDto) {
     return this.departments.createDepartment(this.actor(request), body);
   }
 
   @Patch(':id')
-  @Roles('church_admin', 'platform_admin')
+  @RequirePermission('departments:admin')
   updateDepartment(
     @Req() request: AuthenticatedRequest,
     @Param('id') departmentId: string,
@@ -60,7 +60,7 @@ export class DepartmentsController {
   }
 
   @Delete(':id')
-  @Roles('church_admin', 'platform_admin')
+  @RequirePermission('departments:admin')
   deleteDepartment(@Req() request: AuthenticatedRequest, @Param('id') departmentId: string) {
     return this.departments.deleteDepartment(this.actor(request), departmentId);
   }
@@ -71,7 +71,7 @@ export class DepartmentsController {
   }
 
   @Post(':id/members')
-  @Roles('church_admin', 'platform_admin', 'department_leader')
+  @RequirePermission('departments:write')
   addMember(
     @Req() request: AuthenticatedRequest,
     @Param('id') departmentId: string,
@@ -81,7 +81,7 @@ export class DepartmentsController {
   }
 
   @Delete(':id/members/:memberId')
-  @Roles('church_admin', 'platform_admin', 'department_leader')
+  @RequirePermission('departments:write')
   removeMember(
     @Req() request: AuthenticatedRequest,
     @Param('id') departmentId: string,
@@ -104,7 +104,7 @@ export class DepartmentsController {
   }
 
   @Post(':id/activities')
-  @Roles('church_admin', 'platform_admin', 'department_leader')
+  @RequirePermission('departments:write')
   createActivity(
     @Req() request: AuthenticatedRequest,
     @Param('id') departmentId: string,
@@ -114,7 +114,7 @@ export class DepartmentsController {
   }
 
   @Patch('activities/:activityId')
-  @Roles('church_admin', 'platform_admin', 'department_leader')
+  @RequirePermission('departments:write')
   updateActivity(
     @Req() request: AuthenticatedRequest,
     @Param('activityId') activityId: string,

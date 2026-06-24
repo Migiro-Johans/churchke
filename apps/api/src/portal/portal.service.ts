@@ -13,6 +13,16 @@ export class PortalService {
     private readonly sms: SmsService
   ) {}
 
+  // Funds a member can give to (read-only; the staff /giving/funds route is
+  // role-gated, so the portal exposes its own member-accessible list).
+  async listFunds(tenantId: string) {
+    return this.prisma.fund.findMany({
+      where: { tenantId },
+      select: { id: true, code: true, name: true, restricted: true },
+      orderBy: { name: 'asc' }
+    });
+  }
+
   private async resolveMemberId(tenantId: string, userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

@@ -11,6 +11,7 @@ type MemberDrawerProps = {
   width: string | number;
   orgUnitOptions: Array<{ label: string; value: string }>;
   orgUnitsLoading: boolean;
+  statusOptions: Array<{ label: string; value: string }>;
   loading: boolean;
   onClose: () => void;
   onSubmit: (values: CreateMemberInput) => void;
@@ -22,6 +23,7 @@ export function MemberDrawer({
   width,
   orgUnitOptions,
   orgUnitsLoading,
+  statusOptions,
   loading,
   onClose,
   onSubmit
@@ -49,14 +51,7 @@ export function MemberDrawer({
           />
         </Form.Item>
         <Form.Item label="Status" name="status">
-          <Select
-            options={[
-              { label: 'Active', value: 'ACTIVE' },
-              { label: 'Visitor', value: 'VISITOR' },
-              { label: 'New Convert', value: 'NEW_CONVERT' },
-              { label: 'Inactive', value: 'INACTIVE' }
-            ]}
-          />
+          <Select options={statusOptions} />
         </Form.Item>
         <Form.Item label="Phone" name="phone">
           <Input placeholder="+254700000247" />

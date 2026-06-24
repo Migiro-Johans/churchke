@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   Alert,
+  App,
   Button,
   Card,
   Checkbox,
@@ -20,15 +21,14 @@ import {
   Space,
   Statistic,
   Tag,
-  Typography,
-  message
+  Typography
 } from 'antd';
 import { ArrowLeftOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { loadMembers, loadOrgUnits } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
 import { useAppStore } from '@/lib/store';
-import { hasAnyRole } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import {
   createProject,
   createTask,
@@ -52,8 +52,6 @@ import { TASK_STATUS_OPTIONS, TaskBoard } from './TaskBoard';
 
 const { Title, Text } = Typography;
 
-const PROJECT_WRITE_ROLES = ['church_admin', 'treasurer', 'department_leader'] as const;
-
 const PROJECT_STATUS_OPTIONS: Array<{ label: string; value: ProjectStatus }> = [
   { label: 'Planned', value: 'PLANNED' },
   { label: 'Active', value: 'ACTIVE' },
@@ -71,13 +69,13 @@ function projectStatusColor(status: ProjectStatus | string): string {
 }
 
 export default function ProjectsView() {
+  const { message } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const queryClient = useQueryClient();
 
   const currentUser = useAppStore((state) => state.currentUser);
-  const roles = currentUser?.roles ?? [];
-  const canManage = hasAnyRole(roles, PROJECT_WRITE_ROLES);
+  const canManage = can(currentUser, 'projects:write');
 
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);

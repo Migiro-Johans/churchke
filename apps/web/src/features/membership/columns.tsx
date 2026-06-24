@@ -5,7 +5,11 @@ import { Tag } from 'antd';
 import type { TableProps } from 'antd';
 import type { MemberRecord } from '@/lib/api';
 
-export function buildMemberColumns(): TableProps<MemberRecord>['columns'] {
+type StatusMeta = { name: string; color: string };
+
+// statusMap maps a tenant's status key -> { display name, tag colour }. Falls
+// back to the raw key + a sensible colour when a status isn't in the map.
+export function buildMemberColumns(statusMap: Record<string, StatusMeta> = {}): TableProps<MemberRecord>['columns'] {
   return [
     { title: 'Member No.', dataIndex: 'memberNumber', width: 130 },
     { title: 'Name', dataIndex: 'fullName' },
@@ -15,7 +19,10 @@ export function buildMemberColumns(): TableProps<MemberRecord>['columns'] {
     {
       title: 'Status',
       dataIndex: 'status',
-      render: (status: string) => <Tag color={status === 'ACTIVE' ? 'green' : status === 'VISITOR' ? 'blue' : 'gold'}>{status}</Tag>
+      render: (status: string) => {
+        const meta = statusMap[status];
+        return <Tag color={meta?.color ?? 'default'}>{meta?.name ?? status}</Tag>;
+      }
     }
   ];
 }

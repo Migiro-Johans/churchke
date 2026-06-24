@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 import {
   CreateMilestoneDto,
   CreateProjectDto,
@@ -23,7 +23,7 @@ type AuthenticatedRequest = {
 
 @ApiTags('Projects')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
@@ -39,13 +39,13 @@ export class ProjectsController {
   }
 
   @Post()
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   createProject(@Req() request: AuthenticatedRequest, @Body() body: CreateProjectDto) {
     return this.projects.createProject(request.user.tenantId, request.user.sub, body);
   }
 
   @Patch(':id')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   updateProject(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
@@ -55,7 +55,7 @@ export class ProjectsController {
   }
 
   @Delete(':id')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   deleteProject(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     return this.projects.deleteProject(request.user.tenantId, id, request.user.sub);
   }
@@ -66,7 +66,7 @@ export class ProjectsController {
   }
 
   @Post(':id/tasks')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   createTask(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
@@ -76,7 +76,7 @@ export class ProjectsController {
   }
 
   @Patch('tasks/:taskId')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   updateTask(
     @Req() request: AuthenticatedRequest,
     @Param('taskId') taskId: string,
@@ -86,13 +86,13 @@ export class ProjectsController {
   }
 
   @Delete('tasks/:taskId')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   deleteTask(@Req() request: AuthenticatedRequest, @Param('taskId') taskId: string) {
     return this.projects.deleteTask(request.user.tenantId, taskId);
   }
 
   @Post(':id/milestones')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   createMilestone(
     @Req() request: AuthenticatedRequest,
     @Param('id') id: string,
@@ -102,7 +102,7 @@ export class ProjectsController {
   }
 
   @Patch('milestones/:mid')
-  @Roles('church_admin', 'treasurer', 'department_leader', 'platform_admin')
+  @RequirePermission('projects:write')
   updateMilestone(
     @Req() request: AuthenticatedRequest,
     @Param('mid') mid: string,

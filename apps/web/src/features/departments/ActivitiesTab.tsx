@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  App,
   Button,
   DatePicker,
   Drawer,
@@ -13,8 +14,7 @@ import {
   Skeleton,
   Space,
   Table,
-  Tag,
-  message
+  Tag
 } from 'antd';
 import type { TableProps } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -46,6 +46,7 @@ type ActivityFormValues = {
 };
 
 export function ActivitiesTab({ departmentId, churchYear, canManage, isMobile, drawerWidth }: ActivitiesTabProps) {
+  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<ActivityFormValues>();
   const [drawerOpen, setDrawerOpen] = React.useState(false);

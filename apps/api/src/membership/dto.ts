@@ -1,4 +1,4 @@
-import { Gender, MemberStatus } from '@prisma/client';
+import { Gender } from '@prisma/client';
 import { IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
 
 export class CreateMemberDto {
@@ -35,7 +35,9 @@ export class CreateMemberDto {
   @IsString()
   emergencyContact?: string;
 
+  // Free-text status key validated against the tenant's MemberStatusDefinition
+  // (denomination-agnostic), not a fixed enum.
   @IsOptional()
-  @IsEnum(MemberStatus)
-  status?: MemberStatus;
+  @IsString()
+  status?: string;
 }

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  App,
   Button,
   Empty,
   Popconfirm,
@@ -10,8 +11,7 @@ import {
   Space,
   Table,
   Tag,
-  Typography,
-  message
+  Typography
 } from 'antd';
 import type { TableProps } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
@@ -34,6 +34,7 @@ type MembersTabProps = {
 };
 
 export function MembersTab({ departmentId, canManage, isMobile }: MembersTabProps) {
+  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [selectedMemberId, setSelectedMemberId] = React.useState<string | undefined>(undefined);
 

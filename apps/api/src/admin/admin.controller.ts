@@ -1,8 +1,8 @@
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { Roles } from '../auth/rbac';
-import { RolesGuard } from '../auth/roles.guard';
+import { RequirePermission } from '../auth/rbac';
+import { PermissionGuard } from '../auth/permission.guard';
 import { AdminService } from './admin.service';
 import { ListAuditLogsDto } from './dto';
 
@@ -16,13 +16,13 @@ type AuthenticatedRequest = {
 
 @ApiTags('Admin')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, PermissionGuard)
 @Controller('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
   @Get('audit-logs')
-  @Roles('church_admin', 'platform_admin', 'auditor')
+  @RequirePermission('admin:view')
   listAuditLogs(@Req() request: AuthenticatedRequest, @Query() query: ListAuditLogsDto) {
     return this.admin.listAuditLogs(request.user.tenantId, {
       take: query.take ? Number(query.take) : undefined,
@@ -32,19 +32,19 @@ export class AdminController {
   }
 
   @Get('users')
-  @Roles('church_admin', 'platform_admin', 'auditor')
+  @RequirePermission('admin:view')
   listUsers(@Req() request: AuthenticatedRequest) {
     return this.admin.listUsers(request.user.tenantId);
   }
 
   @Get('roles')
-  @Roles('church_admin', 'platform_admin', 'auditor')
+  @RequirePermission('admin:view')
   listRoles(@Req() request: AuthenticatedRequest) {
     return this.admin.listRoles(request.user.tenantId);
   }
 
   @Get('security-overview')
-  @Roles('church_admin', 'platform_admin', 'auditor')
+  @RequirePermission('admin:view')
   securityOverview(@Req() request: AuthenticatedRequest) {
     return this.admin.securityOverview(request.user.tenantId);
   }
