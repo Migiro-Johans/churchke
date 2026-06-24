@@ -11,6 +11,8 @@ import { RecurringGivingService } from './recurring-giving.service';
 @Module({
   imports: [AuthModule],
   controllers: [GivingController],
-  providers: [GivingService, RecurringGivingService, PrismaService, EmailService, SmsService, PaymentService]
+  providers: [GivingService, RecurringGivingService, PrismaService, EmailService, SmsService, PaymentService],
+  // Exported so the SchedulerModule can process due recurring gifts on a cron.
+  exports: [RecurringGivingService]
 })
 export class GivingModule {}

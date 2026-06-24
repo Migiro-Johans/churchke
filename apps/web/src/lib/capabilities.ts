@@ -21,6 +21,8 @@ export const CAPABILITIES = [
   'groups:write',
   'projects:write',
   'requests:manage',
+  'forms:write',
+  'workflows:write',
   'admin:view',
   'portal:read'
 ] as const;

@@ -25,12 +25,14 @@ const ROLE_PERMISSIONS = {
   platform_admin: ['admin:all'],
   district_pastor: [
     'reports:read', 'members:read', 'requests:manage',
-    'communications:write', 'events:write', 'attendance:record', 'portal:read'
+    'communications:write', 'events:write', 'attendance:record',
+    'workflows:write', 'portal:read'
   ],
   church_admin: [
     'members:write', 'giving:write', 'accounting:post', 'reports:read',
     'events:write', 'attendance:record', 'communications:write',
     'departments:write', 'departments:admin', 'groups:write', 'projects:write',
+    'forms:write', 'workflows:write',
     'admin:view', 'portal:read'
   ],
   treasurer: ['giving:write', 'accounting:post', 'reports:read', 'projects:write', 'portal:read'],
