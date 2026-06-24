@@ -7,25 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum OrgLevel {
-  DIVISION
-  UNION
-  CONFERENCE
-  MISSION
-  DISTRICT
-  CHURCH
-}
-
-enum MemberStatus {
-  ACTIVE
-  MISSING
-  TRANSFERRED_OUT
-  DECEASED
-  VISITOR
-  NEW_CONVERT
-  INACTIVE
-}
-
 enum Gender {
   FEMALE
   MALE
@@ -111,38 +92,92 @@ enum DeptRole {
 }
 
 model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  region    String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  region       String?
+  // Which Christian tradition this church/organisation belongs to. Drives the
+  // org-hierarchy labels, role presets and terminology. e.g. 'sda', 'catholic',
+  // 'anglican', 'methodist', 'presbyterian', 'baptist', 'pentecostal',
+  // 'nondenominational', 'custom'.
+  denomination String?
+  // Primary day of worship, e.g. 'SATURDAY' (Sabbath) or 'SUNDAY'.
+  worshipDay   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  orgUnits       OrgUnit[]
-  users          User[]
-  roles          Role[]
-  members        Member[]
-  families       Family[]
-  departments    Department[]
-  funds          Fund[]
-  accounts       Account[]
-  contributions  Contribution[]
-  journalEntries JournalEntry[]
-  projects       Project[]
-  events         Event[]
-  communications Communication[]
-  attendance     AttendanceRecord[]
-  auditLogs      AuditLog[]
-  pastoralRequests    PastoralRequest[]
-  departmentActivities DepartmentActivity[]
-  projectTasks        ProjectTask[]
+  orgLevelDefinitions     OrgLevelDefinition[]
+  memberStatusDefinitions MemberStatusDefinition[]
+  orgUnits                OrgUnit[]
+  groups                  Group[]
+  recurringGifts          RecurringGift[]
+  users                   User[]
+  roles                   Role[]
+  members                 Member[]
+  families                Family[]
+  departments             Department[]
+  funds                   Fund[]
+  accounts                Account[]
+  contributions           Contribution[]
+  journalEntries          JournalEntry[]
+  projects                Project[]
+  events                  Event[]
+  communications          Communication[]
+  attendance              AttendanceRecord[]
+  auditLogs               AuditLog[]
+  pastoralRequests        PastoralRequest[]
+  departmentActivities    DepartmentActivity[]
+  projectTasks            ProjectTask[]
+  forms                   Form[]
+  formSubmissions         FormSubmission[]
+  automations             Automation[]
+  workflows               Workflow[]
+  workflowCards           WorkflowCard[]
+  tasks                   Task[]
+}
+
+// A configurable level in a denomination's organisational hierarchy, e.g. for
+// SDA: Division/Union/Conference/Mission/District/Church; for Catholic:
+// Province/Diocese/Deanery/Parish; for Baptist: Association/Church. `rank` 0 is
+// the broadest (top) level, increasing toward the local congregation.
+model OrgLevelDefinition {
+  id       String @id @default(cuid())
+  tenantId String
+  key      String
+  name     String
+  rank     Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@index([tenantId, rank])
+}
+
+// A configurable membership status/stage per tenant, e.g. SDA: Active/Visitor/
+// New Convert/Missing; Catholic: Catechumen/Confirmed/Communicant. `color` is an
+// Ant Design tag colour; `countsAsActive` marks statuses included in active
+// membership stats.
+model MemberStatusDefinition {
+  id             String  @id @default(cuid())
+  tenantId       String
+  key            String
+  name           String
+  rank           Int
+  color          String  @default("default")
+  countsAsActive Boolean @default(false)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@index([tenantId, rank])
 }
 
 model OrgUnit {
   id        String   @id @default(cuid())
   tenantId  String
   parentId  String?
-  level     OrgLevel
+  // References OrgLevelDefinition.key for this tenant (denomination-agnostic).
+  level     String
   code      String
   name      String
   country   String?
@@ -151,13 +186,14 @@ model OrgUnit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant      Tenant    @relation(fields: [tenantId], references: [id])
-  parent      OrgUnit?  @relation("OrgTree", fields: [parentId], references: [id])
-  children    OrgUnit[] @relation("OrgTree")
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  parent      OrgUnit?     @relation("OrgTree", fields: [parentId], references: [id])
+  children    OrgUnit[]    @relation("OrgTree")
   members     Member[]
   departments Department[]
   projects    Project[]
   events      Event[]
+  groups      Group[]
 
   @@unique([tenantId, code])
   @@index([tenantId, level])
@@ -182,7 +218,7 @@ model User {
 }
 
 model Role {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   tenantId    String
   key         String
   name        String
@@ -196,7 +232,7 @@ model Role {
 }
 
 model UserRole {
-  id        String   @id @default(cuid())
+  id        String  @id @default(cuid())
   userId    String
   roleId    String
   orgUnitId String?
@@ -219,14 +255,14 @@ model Family {
 }
 
 model Member {
-  id               String       @id @default(cuid())
+  id               String    @id @default(cuid())
   tenantId         String
   orgUnitId        String
   familyId         String?
   memberNumber     String
   fullName         String
   dateOfBirth      DateTime?
-  gender           Gender       @default(UNDISCLOSED)
+  gender           Gender    @default(UNDISCLOSED)
   phone            String?
   email            String?
   occupation       String?
@@ -234,21 +270,25 @@ model Member {
   emergencyContact String?
   baptismDate      DateTime?
   marriageDate     DateTime?
-  status           MemberStatus @default(ACTIVE)
+  // References MemberStatusDefinition.key for this tenant. 'ACTIVE' is a stable
+  // universal key (dashboards/stats rely on it); denominations add their own.
+  status           String    @default("ACTIVE")
   skills           String[]
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id])
-  orgUnit       OrgUnit        @relation(fields: [orgUnitId], references: [id])
-  family        Family?        @relation(fields: [familyId], references: [id])
-  user          User[]
-  contributions Contribution[]
-  attendance    AttendanceRecord[]
-  pledges       Pledge[]
-  pastoralRequests     PastoralRequest[]
+  tenant                Tenant             @relation(fields: [tenantId], references: [id])
+  orgUnit               OrgUnit            @relation(fields: [orgUnitId], references: [id])
+  family                Family?            @relation(fields: [familyId], references: [id])
+  user                  User[]
+  contributions         Contribution[]
+  attendance            AttendanceRecord[]
+  pledges               Pledge[]
+  pastoralRequests      PastoralRequest[]
   departmentMemberships DepartmentMember[]
-  assignedTasks        ProjectTask[]
+  groupMemberships      GroupMember[]
+  recurringGifts        RecurringGift[]
+  assignedTasks         ProjectTask[]
 
   @@unique([tenantId, memberNumber])
   @@index([tenantId, status])
@@ -265,43 +305,44 @@ model Department {
   budget     Decimal  @default(0)
   createdAt  DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  orgUnit OrgUnit @relation(fields: [orgUnitId], references: [id])
-  events Event[]
+  tenant       Tenant               @relation(fields: [tenantId], references: [id])
+  orgUnit      OrgUnit              @relation(fields: [orgUnitId], references: [id])
+  events       Event[]
   journalLines JournalLine[]
-  members    DepartmentMember[]
-  activities DepartmentActivity[]
+  members      DepartmentMember[]
+  activities   DepartmentActivity[]
 }
 
 model Fund {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   tenantId    String
   code        String
   name        String
-  restricted  Boolean  @default(false)
+  restricted  Boolean @default(false)
   description String?
 
-  tenant        Tenant @relation(fields: [tenantId], references: [id])
-  contributions Contribution[]
-  journalLines  JournalLine[]
-  pledges       Pledge[]
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  contributions  Contribution[]
+  journalLines   JournalLine[]
+  pledges        Pledge[]
+  recurringGifts RecurringGift[]
 
   @@unique([tenantId, code])
 }
 
 model Account {
-  id        String      @id @default(cuid())
-  tenantId  String
-  code      String
-  name      String
-  type      AccountType
-  parentId  String?
-  isActive  Boolean     @default(true)
+  id       String      @id @default(cuid())
+  tenantId String
+  code     String
+  name     String
+  type     AccountType
+  parentId String?
+  isActive Boolean     @default(true)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  parent Account? @relation("AccountTree", fields: [parentId], references: [id])
-  children Account[] @relation("AccountTree")
-  lines JournalLine[]
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  parent   Account?      @relation("AccountTree", fields: [parentId], references: [id])
+  children Account[]     @relation("AccountTree")
+  lines    JournalLine[]
 
   @@unique([tenantId, code])
 }
@@ -316,16 +357,47 @@ model Contribution {
   status          PaymentStatus       @default(PENDING)
   receiptNumber   String?
   externalRef     String?
+  recurringGiftId String?
   contributionAt  DateTime            @default(now())
   createdAt       DateTime            @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  member Member? @relation(fields: [memberId], references: [id])
-  fund   Fund   @relation(fields: [fundId], references: [id])
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  member        Member?        @relation(fields: [memberId], references: [id])
+  fund          Fund           @relation(fields: [fundId], references: [id])
+  recurringGift RecurringGift? @relation(fields: [recurringGiftId], references: [id])
 
   @@unique([tenantId, receiptNumber])
   @@unique([tenantId, externalRef])
   @@index([tenantId, contributionAt])
+}
+
+// A member's standing instruction to give a fixed amount to a fund on a
+// schedule. A processing job (RecurringGivingService.processDue) charges the
+// pluggable payment provider and creates a Contribution each time one is due.
+model RecurringGift {
+  id          String              @id @default(cuid())
+  tenantId    String
+  memberId    String
+  fundId      String
+  amount      Decimal
+  channel     ContributionChannel @default(ONLINE)
+  // WEEKLY | FORTNIGHTLY | MONTHLY | QUARTERLY | ANNUALLY
+  frequency   String
+  // ACTIVE | PAUSED | CANCELLED
+  status      String              @default("ACTIVE")
+  startDate   DateTime            @default(now())
+  nextRunDate DateTime
+  lastRunAt   DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  member        Member         @relation(fields: [memberId], references: [id])
+  fund          Fund           @relation(fields: [fundId], references: [id])
+  contributions Contribution[]
+
+  @@index([tenantId, status])
+  @@index([status, nextRunDate])
 }
 
 model JournalEntry {
@@ -337,7 +409,7 @@ model JournalEntry {
   postedById  String
   postedAt    DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant Tenant        @relation(fields: [tenantId], references: [id])
   lines  JournalLine[]
 }
 
@@ -371,21 +443,21 @@ model Project {
   startDate   DateTime?
   endDate     DateTime?
 
-  tenant     Tenant      @relation(fields: [tenantId], references: [id])
-  orgUnit    OrgUnit     @relation(fields: [orgUnitId], references: [id])
+  tenant     Tenant        @relation(fields: [tenantId], references: [id])
+  orgUnit    OrgUnit       @relation(fields: [orgUnitId], references: [id])
   milestones Milestone[]
   pledges    Pledge[]
   tasks      ProjectTask[]
 }
 
 model Pledge {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
   projectId String
   memberId  String?
   fundId    String?
   amount    Decimal
-  fulfilled Decimal  @default(0)
+  fulfilled Decimal   @default(0)
   dueDate   DateTime?
 
   project Project @relation(fields: [projectId], references: [id])
@@ -394,17 +466,17 @@ model Pledge {
 }
 
 model Milestone {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   projectId String
   name      String
   dueDate   DateTime?
-  completed Boolean  @default(false)
+  completed Boolean   @default(false)
 
   project Project @relation(fields: [projectId], references: [id])
 }
 
 model Event {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   tenantId     String
   orgUnitId    String
   departmentId String?
@@ -413,11 +485,11 @@ model Event {
   startsAt     DateTime
   endsAt       DateTime?
   capacity     Int?
-  ticketed     Boolean  @default(false)
+  ticketed     Boolean   @default(false)
 
-  tenant     Tenant     @relation(fields: [tenantId], references: [id])
-  orgUnit    OrgUnit    @relation(fields: [orgUnitId], references: [id])
-  department Department? @relation(fields: [departmentId], references: [id])
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+  orgUnit    OrgUnit            @relation(fields: [orgUnitId], references: [id])
+  department Department?        @relation(fields: [departmentId], references: [id])
   attendance AttendanceRecord[]
 }
 
@@ -429,25 +501,25 @@ model AttendanceRecord {
   method    String
   checkedAt DateTime @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  event  Event  @relation(fields: [eventId], references: [id])
+  tenant Tenant  @relation(fields: [tenantId], references: [id])
+  event  Event   @relation(fields: [eventId], references: [id])
   member Member? @relation(fields: [memberId], references: [id])
 }
 
 model Communication {
-  id        String               @id @default(cuid())
-  tenantId  String
-  channel   CommunicationChannel
-  subject   String?
-  body      String
-  segment   String?
+  id                 String               @id @default(cuid())
+  tenantId           String
+  channel            CommunicationChannel
+  subject            String?
+  body               String
+  segment            String?
   targetDepartmentId String?
   createdById        String?
-  status    DeliveryStatus       @default(QUEUED)
-  sentAt    DateTime?
-  createdAt DateTime             @default(now())
+  status             DeliveryStatus       @default(QUEUED)
+  sentAt             DateTime?
+  createdAt          DateTime             @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  tenant     Tenant                  @relation(fields: [tenantId], references: [id])
   deliveries CommunicationDelivery[]
 }
 
@@ -513,17 +585,17 @@ model DepartmentMember {
 }
 
 model DepartmentActivity {
-  id              String        @id @default(cuid())
-  tenantId        String
-  departmentId    String
-  title           String
-  description     String?
-  churchYear      Int
-  activityDate    DateTime?
-  status          RequestStatus @default(REQUESTED)
-  budgetedAmount  Decimal       @default(0)
-  actualAmount    Decimal       @default(0)
-  createdAt       DateTime      @default(now())
+  id             String        @id @default(cuid())
+  tenantId       String
+  departmentId   String
+  title          String
+  description    String?
+  churchYear     Int
+  activityDate   DateTime?
+  status         RequestStatus @default(REQUESTED)
+  budgetedAmount Decimal       @default(0)
+  actualAmount   Decimal       @default(0)
+  createdAt      DateTime      @default(now())
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id])
   department Department @relation(fields: [departmentId], references: [id])
@@ -548,4 +620,269 @@ model ProjectTask {
   assignee Member? @relation(fields: [assigneeMemberId], references: [id])
 
   @@index([projectId, status])
+}
+
+// A small group / cell / Bible study / Sunday-school class / ministry group —
+// member fellowship units (distinct from Department org-chart units). `type` is
+// a free-text category so it fits any tradition; `leaderId` references a Member
+// (resolved manually, mirroring Department.leaderId).
+model Group {
+  id          String   @id @default(cuid())
+  tenantId    String
+  orgUnitId   String
+  leaderId    String?
+  name        String
+  type        String   @default("SMALL_GROUP")
+  description String?
+  meetingDay  String?
+  meetingTime String?
+  location    String?
+  capacity    Int?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant  Tenant        @relation(fields: [tenantId], references: [id])
+  orgUnit OrgUnit       @relation(fields: [orgUnitId], references: [id])
+  members GroupMember[]
+
+  @@index([tenantId, isActive])
+  @@index([orgUnitId])
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  memberId String
+  role     String   @default("MEMBER")
+  joinedAt DateTime @default(now())
+
+  group  Group  @relation(fields: [groupId], references: [id])
+  member Member @relation(fields: [memberId], references: [id])
+
+  @@unique([groupId, memberId])
+  @@index([memberId])
+}
+
+// ============================================================================
+// Forms + Workflow / Automation engine — the assimilation engine.
+// See docs/forms-workflow-engine.md. Adopts Planning Center's two-concept split:
+// Automations (event -> condition -> fire-and-forget actions) feed Workflows
+// (a person = a WorkflowCard that progresses through ordered steps with assignees
+// and due dates). Reuses existing comms/group/member/pastoral primitives as the
+// action targets; only these tables + a scheduler are new.
+// ============================================================================
+
+enum FormFieldType {
+  TEXT
+  EMAIL
+  PHONE
+  DROPDOWN
+  CHECKBOX
+  YESNO
+  DATE
+  // Maps the answer to a Member field via FormField.profileMapping.
+  PROFILE
+  // PCO "Workflow field": routes the submitter into a workflow based on the answer.
+  WORKFLOW
+}
+
+enum AutomationTrigger {
+  FORM_SUBMITTED
+  MEMBER_STATUS_CHANGED
+  TEAM_ADDED
+  GIVING_RECEIVED
+  // Time-based; fired by the scheduler (see docs/forms-workflow-engine.md §6).
+  SCHEDULED
+}
+
+enum ActionType {
+  SEND_EMAIL
+  SEND_SMS
+  ADD_TO_WORKFLOW
+  UPDATE_PROFILE
+  ADD_TO_GROUP
+  CREATE_TASK
+  CREATE_PASTORAL_REQUEST
+}
+
+enum CardStatus {
+  ACTIVE
+  COMPLETED
+  REMOVED
+}
+
+model Form {
+  id          String   @id @default(cuid())
+  tenantId    String
+  orgUnitId   String?
+  name        String
+  slug        String
+  description String?
+  // When true the form can be submitted without authentication (connection card).
+  isPublic    Boolean  @default(true)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  fields      FormField[]
+  submissions FormSubmission[]
+  automations Automation[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, active])
+}
+
+model FormField {
+  id                   String        @id @default(cuid())
+  formId               String
+  order                Int
+  // Stable key used inside FormSubmission.answers.
+  key                  String
+  label                String
+  type                 FormFieldType
+  required             Boolean       @default(false)
+  // Options for DROPDOWN / CHECKBOX.
+  options              String[]
+  // For PROFILE fields: which Member attribute this writes to (e.g. "fullName").
+  profileMapping       String?
+  // Conditional display: show only when the referenced field has conditionalValue.
+  conditionalOnFieldId String?
+  conditionalValue     String?
+
+  form Form @relation(fields: [formId], references: [id])
+
+  @@unique([formId, key])
+  @@index([formId, order])
+}
+
+model FormSubmission {
+  id        String    @id @default(cuid())
+  tenantId  String
+  formId    String
+  // Member created or linked at submit time.
+  memberId  String?
+  // { fieldKey: value }
+  answers   Json
+  // DPA 2019 lawful-basis capture at point of collection.
+  consent   Boolean   @default(false)
+  consentAt DateTime?
+  ipAddress String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  form   Form   @relation(fields: [formId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([formId])
+}
+
+model Automation {
+  id            String            @id @default(cuid())
+  tenantId      String
+  name          String
+  triggerType   AutomationTrigger
+  // Set when triggerType = FORM_SUBMITTED.
+  formId        String?
+  // Condition: fire on all submissions, or only when responseField == responseValue.
+  responseField String?
+  responseValue String?
+  active        Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id])
+  form    Form?              @relation(fields: [formId], references: [id])
+  actions AutomationAction[]
+
+  @@index([tenantId, triggerType])
+}
+
+model AutomationAction {
+  id           String     @id @default(cuid())
+  automationId String
+  order        Int
+  type         ActionType
+  // Shape depends on type — see docs/forms-workflow-engine.md §4.
+  config       Json
+
+  automation Automation @relation(fields: [automationId], references: [id])
+
+  @@index([automationId, order])
+}
+
+model Workflow {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  steps  WorkflowStep[]
+  cards  WorkflowCard[]
+
+  @@index([tenantId, active])
+}
+
+model WorkflowStep {
+  id              String  @id @default(cuid())
+  workflowId      String
+  order           Int
+  name            String
+  // Stable role key that owns the human task for this step.
+  assigneeRoleKey String?
+  // Task due date = card entered/advanced + dueOffsetDays.
+  dueOffsetDays   Int?
+  // Optional automated action fired when a card enters this step (ActionType config shape).
+  autoAction      Json?
+
+  workflow Workflow       @relation(fields: [workflowId], references: [id])
+  cards    WorkflowCard[]
+
+  @@index([workflowId, order])
+}
+
+// A person moving through a Workflow — the "Connection Request" / follow-up card.
+model WorkflowCard {
+  id            String     @id @default(cuid())
+  tenantId      String
+  workflowId    String
+  memberId      String
+  currentStepId String?
+  status        CardStatus @default(ACTIVE)
+  enteredAt     DateTime   @default(now())
+  // Current step's due date; the scheduler advances cards where dueAt <= now.
+  dueAt         DateTime?
+  completedAt   DateTime?
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id])
+  workflow    Workflow      @relation(fields: [workflowId], references: [id])
+  currentStep WorkflowStep? @relation(fields: [currentStepId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([status, dueAt])
+}
+
+// Generic task, reusable across the app (workflows, pastoral care, serving). Distinct
+// from the project-scoped ProjectTask. Reuses the TaskStatus enum.
+model Task {
+  id             String     @id @default(cuid())
+  tenantId       String
+  title          String
+  description    String?
+  assigneeUserId String?
+  dueDate        DateTime?
+  status         TaskStatus @default(TODO)
+  // Polymorphic link, e.g. relatedType "WorkflowCard" + relatedId.
+  relatedType    String?
+  relatedId      String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, status])
+  @@index([assigneeUserId, status])
 }
